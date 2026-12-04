@@ -66,6 +66,13 @@ EXTRA = {
     "live10Fwd": ("Avancer de 10 s", "Forward 10 s", "تقديم 10 ث"),
     "pause": ("Pause", "Pause", "إيقاف مؤقت"),
     "accountExpired": ("Abonnement expiré.", "Subscription expired.", "انتهى الاشتراك."),
+    "favRemoveHintIOS": ("Pour retirer un favori : fais glisser la ligne vers la gauche, ou touche « Modifier ».",
+                         "To remove a favourite: swipe the row to the left, or tap “Edit”.",
+                         "لإزالة عنصر من المفضلة: اسحب السطر إلى اليسار أو اضغط «تعديل»."),
+    "filterCategories": ("Filtrer les catégories", "Filter categories", "تصفية الفئات"),
+    "favLongPress": ("Appui long sur une chaîne, un film ou une série pour l'ajouter aux favoris.",
+                     "Long-press a channel, film or series to add it to favourites.",
+                     "اضغط مطولاً على قناة أو فيلم أو مسلسل لإضافته إلى المفضلة."),
 }
 
 # Base texts replaced by their iOS / touch version.

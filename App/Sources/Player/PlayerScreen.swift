@@ -126,7 +126,7 @@ struct PlayerScreen: View {
 
     private var centerButtons: some View {
         HStack(spacing: 34) {
-            if ctl.isEpisode {
+            if ctl.isEpisode || ctl.canZap {
                 roundButton("backward.end.fill", s.prevEpisode, enabled: ctl.previousItem != nil) { ctl.goPrevious() }
             }
             if !ctl.isLive { roundButton("gobackward.10", s.live10Back) { ctl.jump(-10) } }
@@ -136,7 +136,7 @@ struct PlayerScreen: View {
             }
             .accessibilityLabel(ctl.isPlaying ? s.pause : s.play)
             if !ctl.isLive { roundButton("goforward.10", s.live10Fwd) { ctl.jump(10) } }
-            if ctl.isEpisode {
+            if ctl.isEpisode || ctl.canZap {
                 roundButton("forward.end.fill", s.nextEpisode, enabled: ctl.nextItem != nil) { ctl.goNext() }
             }
         }

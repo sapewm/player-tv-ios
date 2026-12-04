@@ -33,6 +33,7 @@ final class PlayerController: ObservableObject {
     private var tick = 0
     private var autoNextArmed = false
     private var advancing = false
+    private var queueIndex: Int?
 
     static let introEnd: Double = 90
 
@@ -42,13 +43,16 @@ final class PlayerController: ObservableObject {
         self.queue = request.queue
         self.speed = model.speed
         self.engine = Engines.make(vlc: Engines.prefersVLC(Self.ext(of: request.item)))
+        self.queueIndex = request.queue.firstIndex { $0.id == request.item.id }
     }
 
     static func ext(of item: MediaItem) -> String { item.ext.isEmpty ? item.url.urlExtension : item.ext }
 
     var isEpisode: Bool { item.kind == .episode }
     var isLive: Bool { item.kind == .live || duration <= 0 }
-    private var index: Int? { queue.firstIndex { $0.id == item.id } }
+    private var index: Int? { queueIndex }
+    /// Live: ⏮ / ⏭ go to the previous / next channel of the list the channel was opened from.
+    var canZap: Bool { item.kind == .live && queue.count > 1 }
     var nextItem: MediaItem? { index.flatMap { queue.indices.contains($0 + 1) ? queue[$0 + 1] : nil } }
     var previousItem: MediaItem? { index.flatMap { $0 > 0 ? queue[$0 - 1] : nil } }
     var showSkipIntro: Bool { !isLive && duration > 150 && position >= 2 && position < Self.introEnd }
@@ -201,6 +205,7 @@ final class PlayerController: ObservableObject {
         engine.stop()
         model.recordOpen(next)
         item = next
+        queueIndex = queue.firstIndex { $0.id == next.id }
         triedOther = false
         triedTs = false
         engine = Engines.make(vlc: Engines.prefersVLC(Self.ext(of: next)))

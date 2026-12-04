@@ -45,7 +45,7 @@ struct FavoritesView: View {
                                 }
                             }
                         }
-                        Text(s.favRemoveHintTouch).font(.footnote).foregroundColor(p.onSurfaceVariant)
+                        Text(s.favRemoveHintIOS).font(.footnote).foregroundColor(p.onSurfaceVariant)
                             .listRowBackground(Color.clear)
                     }
                     .listStyle(.insetGrouped)
@@ -53,7 +53,6 @@ struct FavoritesView: View {
             }
             .navigationTitle(s.favorites)
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) { BrandMark(height: 22) }
                 if !model.favorites.isEmpty { ToolbarItem(placement: .navigationBarTrailing) { EditButton() } }
             }
             .navigationDestination(for: Series.self) { SeriesDetailView(series: $0) }

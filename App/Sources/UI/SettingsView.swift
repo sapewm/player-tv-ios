@@ -58,7 +58,6 @@ struct SettingsView: View {
                 .listRowBackground(p.surface)
             }
             .navigationTitle(s.settings)
-            .toolbar { ToolbarItem(placement: .navigationBarLeading) { BrandMark(height: 22) } }
             .screenBackground(p)
             .sheet(isPresented: $adding) { OnboardingView(first: false).environmentObject(model) }
             .sheet(item: $editing) { cfg in OnboardingView(first: false, editing: cfg).environmentObject(model) }
@@ -120,8 +119,8 @@ struct SettingsView: View {
         let s = model.s
         return Section(s.account) {
             if let a = model.account {
-                row(s.status, a.status.isEmpty ? "—" : a.status.capitalized)
-                row(s.expires, a.expiry.map { $0.formatted(date: .long, time: .omitted) } ?? s.never)
+                row(s.status, a.status.isEmpty ? "—" : (a.status.lowercased() == "active" ? s.active : a.status.capitalized))
+                row(s.expires, a.expiry.map { $0.formatted(.dateTime.day().month(.wide).year().locale(locale)) } ?? s.never)
                 row(s.connections, a.maxConnections.isEmpty ? "—" : "\(a.activeConnections.isEmpty ? "0" : a.activeConnections) / \(a.maxConnections)")
             } else {
                 HStack { ProgressView(); Text(s.loading).foregroundColor(p.onSurfaceVariant) }
@@ -138,7 +137,7 @@ struct SettingsView: View {
             Button { model.refreshAll(); model.show(s.refreshing) } label: { Label(s.refreshLists, systemImage: "arrow.clockwise") }
             Button { model.restartConnection(); model.show(s.restarting) } label: { Label(s.restartConn, systemImage: "bolt.horizontal.circle") }
             if let d = dates.min(), d > .distantPast {
-                Text(String(format: s.updatedAt, d.formatted(date: .abbreviated, time: .shortened)))
+                Text(String(format: s.updatedAt, d.formatted(.dateTime.day().month(.abbreviated).hour().minute().locale(locale))))
                     .font(.footnote).foregroundColor(p.onSurfaceVariant)
             }
         }
@@ -186,6 +185,8 @@ struct SettingsView: View {
             Text(value).foregroundColor(p.onSurfaceVariant).multilineTextAlignment(.trailing)
         }
     }
+
+    private var locale: Locale { Locale(identifier: model.lang == "ar" ? "ar-u-nu-latn" : model.lang) }
 
     private func sectionName(_ sec: CatalogSection) -> String {
         let s = model.s

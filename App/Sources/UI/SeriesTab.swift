@@ -27,7 +27,6 @@ struct SeriesTab: View {
                 }
             }
             .navigationTitle(s.series)
-            .toolbar { ToolbarItem(placement: .navigationBarLeading) { BrandMark(height: 22) } }
             .screenBackground(p)
         } detail: {
             if let cat = model.series.value, let sel = selection {
@@ -93,7 +92,7 @@ struct SeriesScreen: View {
                          systemImage: selection == .favorites ? "star" : "magnifyingglass")
         } else {
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: UIDevice.current.userInterfaceIdiom == .pad ? 150 : 108), spacing: 14)],
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: UIDevice.current.userInterfaceIdiom == .pad ? 138 : 104), spacing: 14, alignment: .top)],
                           spacing: 18) {
                     ForEach(items) { sr in
                         NavigationLink(value: sr) { SeriesPoster(series: sr) }

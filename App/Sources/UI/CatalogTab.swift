@@ -30,7 +30,6 @@ struct CatalogTab: View {
                 }
             }
             .navigationTitle(section == .live ? s.live : s.movies)
-            .toolbar { ToolbarItem(placement: .navigationBarLeading) { BrandMark(height: 22) } }
             .screenBackground(p)
         } detail: {
             if let cat = model.state(section).value, let sel = selection {
@@ -63,11 +62,22 @@ struct CategoryList: View {
                 row(.favorites, s.favorites, "star")
             }
             Section(s.categories) {
+                if categories.count > 12 {
+                    HStack(spacing: 8) {
+                        Image(systemName: "line.3.horizontal.decrease.circle").foregroundColor(p.onSurfaceVariant)
+                        TextField(s.filterCategories, text: $filter)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        if !filter.isEmpty {
+                            Button { filter = "" } label: { Image(systemName: "xmark.circle.fill").foregroundColor(p.onSurfaceVariant) }
+                                .buttonStyle(.plain)
+                        }
+                    }
+                    .listRowBackground(p.surface)
+                }
                 ForEach(filtered) { c in row(.category(c.id), c.name, nil) }
             }
         }
         .listStyle(.sidebar)
-        .searchable(text: $filter, placement: .navigationBarDrawer(displayMode: .automatic), prompt: s.categories)
     }
 
     private var filtered: [Category] {
@@ -135,11 +145,11 @@ struct ItemsScreen: View {
             StateMessage(text: query.isEmpty ? (selection == .favorites ? s.favHint : s.empty) : s.noResults,
                          systemImage: selection == .favorites ? "star" : "magnifyingglass")
         } else if section == .live {
-            List(items) { item in ChannelRow(item: item) }
+            List(items) { item in ChannelRow(item: item, queue: items) }
                 .listStyle(.plain)
         } else {
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: UIDevice.current.userInterfaceIdiom == .pad ? 150 : 108), spacing: 14)],
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: UIDevice.current.userInterfaceIdiom == .pad ? 138 : 104), spacing: 14, alignment: .top)],
                           spacing: 18) {
                     ForEach(items) { item in
                         NavigationLink(value: item) { PosterCell(item: item) }
@@ -208,11 +218,12 @@ struct ItemsScreen: View {
 /// A live channel: tap to play, long press (or swipe) for the favourites.
 struct ChannelRow: View {
     let item: MediaItem
+    var queue: [MediaItem] = []
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var p
 
     var body: some View {
-        Button { model.play(item) } label: {
+        Button { model.play(item, queue: queue) } label: {
             HStack(spacing: 12) {
                 RemoteImage(url: item.logo, systemPlaceholder: "tv", contentMode: .fit)
                     .frame(width: 56, height: 40)

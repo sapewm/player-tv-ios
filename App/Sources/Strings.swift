@@ -50,12 +50,15 @@ struct Strings {
     let favAdded: String
     let favHint: String
     let favHintTouch: String
+    let favLongPress: String
     let favRemove: String
     let favRemoveHint: String
+    let favRemoveHintIOS: String
     let favRemoveHintTouch: String
     let favRemoved: String
     let favorite: String
     let favorites: String
+    let filterCategories: String
     let fullscreen: String
     let hide: String
     let historyTitle: String
@@ -198,12 +201,15 @@ struct Strings {
         favAdded: "★ Ajouté aux favoris : %@",
         favHint: "Appuie longuement sur une chaîne, un film, une série ou un épisode pour l'ajouter ici.",
         favHintTouch: "Appuie longuement sur une chaîne, un film, une série ou un épisode pour l'ajouter ici.",
+        favLongPress: "Appui long sur une chaîne, un film ou une série pour l'ajouter aux favoris.",
         favRemove: "Retirer",
         favRemoveHint: "Pour retirer un favori : touche ✕ (ou appuie longuement sur la ligne).",
+        favRemoveHintIOS: "Pour retirer un favori : fais glisser la ligne vers la gauche, ou touche « Modifier ».",
         favRemoveHintTouch: "Pour retirer un favori : touche ✕ (ou appuie longuement sur la ligne).",
         favRemoved: "Retiré des favoris : %@",
         favorite: "Favori",
         favorites: "Favoris",
+        filterCategories: "Filtrer les catégories",
         fullscreen: "Plein écran",
         hide: "Masquer",
         historyTitle: "Effacer « Récemment regardés »",
@@ -346,12 +352,15 @@ struct Strings {
         favAdded: "★ Added to favourites: %@",
         favHint: "Long-press a channel, movie, series or episode to add it here.",
         favHintTouch: "Long-press a channel, movie, series or episode to add it here.",
+        favLongPress: "Long-press a channel, film or series to add it to favourites.",
         favRemove: "Remove",
         favRemoveHint: "To remove a favourite: tap ✕ (or long-press the row).",
+        favRemoveHintIOS: "To remove a favourite: swipe the row to the left, or tap “Edit”.",
         favRemoveHintTouch: "To remove a favourite: tap ✕ (or long-press the row).",
         favRemoved: "Removed from favourites: %@",
         favorite: "Favourite",
         favorites: "Favourites",
+        filterCategories: "Filter categories",
         fullscreen: "Fullscreen",
         hide: "Hide",
         historyTitle: "Clear « Recently watched »",
@@ -494,12 +503,15 @@ struct Strings {
         favAdded: "★ أضيف إلى المفضلة: %@",
         favHint: "اضغط مطولاً على قناة أو فيلم أو مسلسل أو حلقة لإضافته هنا.",
         favHintTouch: "اضغط مطولاً على قناة أو فيلم أو مسلسل أو حلقة لإضافته هنا.",
+        favLongPress: "اضغط مطولاً على قناة أو فيلم أو مسلسل لإضافته إلى المفضلة.",
         favRemove: "إزالة",
         favRemoveHint: "لإزالة عنصر من المفضلة: المس ✕ (أو اضغط مطولاً على السطر).",
+        favRemoveHintIOS: "لإزالة عنصر من المفضلة: اسحب السطر إلى اليسار أو اضغط «تعديل».",
         favRemoveHintTouch: "لإزالة عنصر من المفضلة: المس ✕ (أو اضغط مطولاً على السطر).",
         favRemoved: "أزيل من المفضلة: %@",
         favorite: "مفضلة",
         favorites: "المفضلة",
+        filterCategories: "تصفية الفئات",
         fullscreen: "ملء الشاشة",
         hide: "إخفاء",
         historyTitle: "مسح «شوهد مؤخراً»",

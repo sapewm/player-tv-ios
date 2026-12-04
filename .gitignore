@@ -27,3 +27,6 @@ vendor/
 out/
 screenshots/
 logs/
+
+# Captures vérifiées (gardées sur le PC, publiées en artefact CI)
+captures/

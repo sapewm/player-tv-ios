@@ -197,7 +197,7 @@ final class AppModel: ObservableObject {
         case .movies: if case .idle = movies { idle = true } else { idle = false }
         case .series: if case .idle = series { idle = true } else { idle = false }
         }
-        if idle { load(sec, force: false) }
+        if idle && tasks[sec] == nil { load(sec, force: false) }
     }
 
     func load(_ sec: CatalogSection, force: Bool) {

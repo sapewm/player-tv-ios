@@ -1,0 +1,21 @@
+# Xcode / Swift
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+.swiftpm/
+Pods/
+.DS_Store
+# Livrables (publiés en Release GitHub, pas dans git)
+dist/
+*.ipa
+# Secrets : jamais dans ce dépôt public
+.env
+*.env
+local.properties
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+secrets/

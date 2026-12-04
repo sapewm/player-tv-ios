@@ -1,0 +1,43 @@
+#!/bin/bash
+# Installs the simulator build on one iPhone and one iPad, starts the fake Xtream server and takes the screenshots
+# listed in scripts/ci/shots.txt (name|launch arguments|seconds to wait|devices).
+# Usage: screenshots.sh <path to PlayerTV.app> <output folder>   (env: IPHONE, IPAD = simulator udids)
+set -u
+APP="$1"
+OUT="$2"
+BID=io.github.sapewm.playertv
+mkdir -p "$OUT"
+
+if [ -f tools/fake_xtream.py ]; then
+  python3 tools/fake_xtream.py 8099 > "$OUT/fake-server.log" 2>&1 &
+  SERVER=$!
+  sleep 2
+fi
+
+for dev in iphone ipad; do
+  if [ "$dev" = iphone ]; then UDID="${IPHONE:-}"; else UDID="${IPAD:-}"; fi
+  [ -z "$UDID" ] && continue
+  xcrun simctl boot "$UDID" 2>/dev/null || true
+  xcrun simctl bootstatus "$UDID" -b > /dev/null 2>&1
+  xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 > /dev/null 2>&1 || true
+  xcrun simctl install "$UDID" "$APP"
+  exec 3< scripts/ci/shots.txt
+  while IFS='|' read -r -u 3 name args wait devices; do
+    case "$name" in ''|'#'*) continue ;; esac
+    if [ -n "${devices:-}" ] && [[ "$devices" != *"$dev"* ]]; then continue; fi
+    # shellcheck disable=SC2086
+    xcrun simctl launch --terminate-running-process "$UDID" "$BID" $args > /dev/null 2>&1
+    sleep "${wait:-5}"
+    xcrun simctl io "$UDID" screenshot "$OUT/$dev-$name.png" > /dev/null 2>&1 && echo "shot $dev-$name"
+  done
+  exec 3<&-
+  # The app's own log (no URL, IP or credential by design): kept so CI can show what happened.
+  DATA=$(xcrun simctl get_app_container "$UDID" "$BID" data 2>/dev/null)
+  if [ -n "$DATA" ] && [ -d "$DATA/Library/Caches/Logs" ]; then
+    mkdir -p "$OUT/logs-$dev" && cp "$DATA"/Library/Caches/Logs/*.log "$OUT/logs-$dev/" 2>/dev/null || true
+  fi
+  xcrun simctl shutdown "$UDID" > /dev/null 2>&1 || true
+done
+
+[ -n "${SERVER:-}" ] && kill "$SERVER" 2>/dev/null
+exit 0

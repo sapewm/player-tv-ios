@@ -1,0 +1,105 @@
+name: ios
+# Builds Player TV for iOS without a Mac: XcodeGen project, unit tests on a simulator, unsigned IPA,
+# screenshots on an iPhone and an iPad simulator against a local fake Xtream server.
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  workflow_dispatch:
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Secret scan (public repository)
+        run: python3 scripts/secret_scan.py
+
+      - name: Tools
+        run: |
+          xcodebuild -version
+          brew install xcodegen > /dev/null
+          xcodegen --version
+
+      - name: Cache Swift packages and VLCKit
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            vendor
+          key: deps-${{ runner.os }}-${{ hashFiles('project.yml', 'scripts/ci/fetch_deps.sh') }}
+
+      - name: Dependencies
+        run: if [ -f scripts/ci/fetch_deps.sh ]; then bash scripts/ci/fetch_deps.sh; fi
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: Pick simulators
+        id: sim
+        run: |
+          python3 scripts/ci/pick_sims.py | tee -a "$GITHUB_OUTPUT"
+
+      - name: Unit tests (simulator)
+        run: |
+          mkdir -p logs
+          if ! xcodebuild test -project PlayerTV.xcodeproj -scheme PlayerTV \
+               -destination "id=${{ steps.sim.outputs.iphone }}" -derivedDataPath build/sim \
+               CODE_SIGNING_ALLOWED=NO > logs/test.log 2>&1; then
+            echo "::group::errors"; grep -E "error:|failed|FAILED|\*\* TEST" logs/test.log | head -80; echo "::endgroup::"
+            exit 1
+          fi
+          grep -E "Executed|\*\* TEST" logs/test.log | tail -5
+
+      - name: Device build (unsigned IPA)
+        run: |
+          if ! xcodebuild build -project PlayerTV.xcodeproj -scheme PlayerTV -configuration Release \
+               -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/dev \
+               CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" > logs/device.log 2>&1; then
+            echo "::group::errors"; grep -E "error:|\*\* BUILD" logs/device.log | head -80; echo "::endgroup::"
+            exit 1
+          fi
+          mkdir -p out/Payload
+          cp -R build/dev/Build/Products/Release-iphoneos/PlayerTV.app out/Payload/
+          (cd out && zip -qry PlayerTV-unsigned.ipa Payload)
+          ls -la out/PlayerTV-unsigned.ipa
+          shasum -a 256 out/PlayerTV-unsigned.ipa | tee out/PlayerTV-unsigned.ipa.sha256
+          echo "Frameworks embedded:"; ls out/Payload/PlayerTV.app/Frameworks 2>/dev/null || echo "(none)"
+
+      - name: Screenshots (iPhone and iPad simulators)
+        env:
+          IPHONE: ${{ steps.sim.outputs.iphone }}
+          IPAD: ${{ steps.sim.outputs.ipad }}
+        run: |
+          echo "iPhone: ${{ steps.sim.outputs.iphone_name }} / iPad: ${{ steps.sim.outputs.ipad_name }}"
+          bash scripts/ci/screenshots.sh build/sim/Build/Products/Debug-iphonesimulator/PlayerTV.app screenshots
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlayerTV-unsigned-ipa
+          path: |
+            out/PlayerTV-unsigned.ipa
+            out/PlayerTV-unsigned.ipa.sha256
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots
+          if-no-files-found: ignore
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: logs
+          if-no-files-found: ignore

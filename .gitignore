@@ -19,3 +19,11 @@ local.properties
 *.p12
 *.mobileprovision
 secrets/
+
+# Généré par XcodeGen sur le runner
+PlayerTV.xcodeproj/
+App/Info.plist
+vendor/
+out/
+screenshots/
+logs/

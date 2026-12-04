@@ -20,6 +20,23 @@ targets:
     sources:
       - path: App/Sources
       - path: App/Resources
+    dependencies:
+      # VLCKit (static xcframework, official VideoLAN build) plays raw MPEG-TS, MKV, AVI… that AVPlayer refuses.
+      - framework: vendor/MobileVLCKit.xcframework
+        embed: false
+      - sdk: libc++.tbd
+      - sdk: libxml2.tbd
+      - sdk: libz.tbd
+      - sdk: libbz2.tbd
+      - sdk: libiconv.tbd
+      - sdk: VideoToolbox.framework
+      - sdk: CoreMedia.framework
+      - sdk: AudioToolbox.framework
+      - sdk: CoreText.framework
+      - sdk: OpenGLES.framework
+      - sdk: QuartzCore.framework
+      - sdk: Security.framework
+      - sdk: CFNetwork.framework
     info:
       path: App/Info.plist
       properties:
@@ -56,6 +73,7 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_PREVIEWS: YES
         SUPPORTS_MACCATALYST: NO
+        OTHER_LDFLAGS: ["$(inherited)", "-ObjC"]
   PlayerTVTests:
     type: bundle.unit-test
     platform: iOS

@@ -1,2 +1,14 @@
 # name|launch arguments|seconds to wait|devices (empty = iphone and ipad)
-launch||6|
+# All data comes from tools/fake_xtream.py (invented names, generated posters, test clips).
+01-connexion|-PTReset YES -PTDemoFill http://127.0.0.1:8099 -PTLang fr -PTAmbiance night|5|
+02-direct|-PTDemoHost http://127.0.0.1:8099 -PTScreen live -PTLang fr -PTAmbiance night|9|
+03-films|-PTDemoHost http://127.0.0.1:8099 -PTScreen movies -PTLang fr -PTAmbiance night|8|
+04-recherche|-PTDemoHost http://127.0.0.1:8099 -PTScreen search -PTQuery la -PTLang fr -PTAmbiance night|7|
+05-fiche-film|-PTDemoHost http://127.0.0.1:8099 -PTScreen movie -PTLang fr -PTAmbiance night|8|
+06-fiche-serie|-PTDemoHost http://127.0.0.1:8099 -PTScreen seriesdetail -PTLang fr -PTAmbiance night|9|
+07-lecture|-PTDemoHost http://127.0.0.1:8099 -PTScreen player -PTLang fr -PTAmbiance night|12|
+08-favoris|-PTDemoHost http://127.0.0.1:8099 -PTScreen favorites -PTLang fr -PTAmbiance night|5|
+09-reglages|-PTDemoHost http://127.0.0.1:8099 -PTScreen settings -PTLang fr -PTAmbiance night|6|
+10-jour|-PTDemoHost http://127.0.0.1:8099 -PTScreen movies -PTLang fr -PTAmbiance day|7|
+11-arabe|-PTDemoHost http://127.0.0.1:8099 -PTScreen live -PTLang ar -PTAmbiance evening|8|
+12-arabe-reglages|-PTDemoHost http://127.0.0.1:8099 -PTScreen settings -PTLang ar -PTAmbiance night|6|

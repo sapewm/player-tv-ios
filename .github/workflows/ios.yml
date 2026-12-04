@@ -67,6 +67,15 @@ jobs:
           fi
           mkdir -p out/Payload
           cp -R build/dev/Build/Products/Release-iphoneos/PlayerTV.app out/Payload/
+          # Every @rpath library the app needs must be inside the IPA, or the app closes at launch on the iPhone.
+          APP=out/Payload/PlayerTV.app
+          missing=0
+          for lib in $(otool -L "$APP/PlayerTV" | awk '/@rpath\//{print $1}'); do
+            rel="${lib#@rpath/}"
+            if [ -e "$APP/Frameworks/$rel" ]; then echo "embedded: $rel ($(lipo -archs "$APP/Frameworks/$rel"))"
+            else echo "::error::$rel is linked but not embedded"; missing=1; fi
+          done
+          [ "$missing" = 0 ] || exit 1
           (cd out && zip -qry PlayerTV-unsigned.ipa Payload)
           ls -la out/PlayerTV-unsigned.ipa
           shasum -a 256 out/PlayerTV-unsigned.ipa | tee out/PlayerTV-unsigned.ipa.sha256

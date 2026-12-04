@@ -8,13 +8,18 @@ import re
 import subprocess
 import sys
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
+
 ALLOWED_HOSTS = {
     "localhost", "127.0.0.1", "0.0.0.0", "demo.invalid", "example.com", "example.org", "example.net",
     "github.com", "api.github.com", "sideloadly.io", "www.w3.org", "apple.com", "www.apple.com",
     "devstreaming-cdn.apple.com", "developer.apple.com", "videolan.org", "www.videolan.org",
     "download.videolan.org", "code.videolan.org", "cdn.cocoapods.org", "adresse", "address", "server",
-    "host", "serveur", "xn--mgbcm3a",
+    "host", "serveur", "xn--mgbcm3a", "العنوان",
 }
+# Interface texts: "password: \"Mot de passe\"" is a label, not a credential.
+LABEL_FILES = {"App/Sources/Strings.swift"}
 ALLOWED_IPS = {"127.0.0.1", "0.0.0.0", "255.255.255.255"}
 ALLOWED_SECRET_VALUES = {"", "demo", "test", "secret-demo", "user", "pass", "password", "username", "***"}
 
@@ -60,8 +65,10 @@ def main():
                     continue
                 if parts[0] == 10 and parts[1] == 0 and parts[2] == 2:  # Android emulator host alias
                     continue
+                if ip.startswith(("192.0.2.", "198.51.100.", "203.0.113.")):  # RFC 5737 documentation ranges
+                    continue
                 problems.append(f"{path}:{n}: IP address: {ip}")
-            for m in CRED_RE.finditer(line):
+            for m in ([] if path in LABEL_FILES else CRED_RE.finditer(line)):
                 if m.group(2).strip().lower() not in ALLOWED_SECRET_VALUES:
                     problems.append(f"{path}:{n}: literal credential for '{m.group(1)}'")
     if problems:

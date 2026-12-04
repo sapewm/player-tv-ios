@@ -2,3 +2,6 @@
 *.png binary
 *.jpg binary
 *.ipa binary
+*.ts binary
+*.mkv binary
+*.mp4 binary

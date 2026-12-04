@@ -23,8 +23,8 @@ final class VLCPlaybackTests: XCTestCase {
     }
 
     func testVersion() {
-        XCTAssertFalse(VLCProbe.version.isEmpty)
-        print("VLCKit version: \(VLCProbe.version)")
+        XCTAssertFalse((Engines.vlcVersion ?? "").isEmpty)
+        print("VLCKit version: \(Engines.vlcVersion ?? "?")")
     }
 
     func testTransportStreamPlays() throws {

@@ -71,9 +71,11 @@ struct SeriesScreen: View {
             let favs = model.favIds
             let sort = model.sortModes[2]
             let cat = catalog, sel = selection, q = query
-            items = await Task.detached(priority: .userInitiated) {
+            let result = await Task.detached(priority: .userInitiated) {
                 SeriesScreen.filter(cat, sel: sel, query: q, sort: sort, recent: recent, favs: favs)
             }.value
+            guard !Task.isCancelled else { return }   // a newer search already replaced this one
+            items = result
             computed = true
             if !demoDone, model.demoScreen == "seriesdetail", let first = items.first {
                 demoDone = true

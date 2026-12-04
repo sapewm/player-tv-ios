@@ -120,6 +120,7 @@ struct ItemsScreen: View {
             let result = await Task.detached(priority: .userInitiated) {
                 ItemsScreen.filter(cat, sel: sel, query: q, sort: sort, recent: recentIds, favs: favs)
             }.value
+            guard !Task.isCancelled else { return }   // a newer search already replaced this one
             items = result
             computed = true
             runDemo()
@@ -167,6 +168,8 @@ struct ItemsScreen: View {
         demoDone = true
         if screen == "movie", section == .movies, let first = items.first { path = [first] }
         if screen == "player", section == .live, let first = items.first { model.play(first) }
+        // A Matroska film: played by VLC (AVPlayer can't), to check that path in the screenshots and the log.
+        if screen == "moviemkv", section == .movies, let mkv = items.first(where: { $0.ext == "mkv" }) { model.play(mkv) }
     }
 
     nonisolated static func filter(_ cat: Catalog, sel: CategorySel, query: String, sort: Int,

@@ -7,8 +7,11 @@
 05-fiche-film|-PTDemoHost http://127.0.0.1:8099 -PTScreen movie -PTLang fr -PTAmbiance night|8|
 06-fiche-serie|-PTDemoHost http://127.0.0.1:8099 -PTScreen seriesdetail -PTLang fr -PTAmbiance night|9|
 07-lecture|-PTDemoHost http://127.0.0.1:8099 -PTScreen player -PTLang fr -PTAmbiance night|12|
+07b-lecture-mkv-vlc|-PTDemoHost http://127.0.0.1:8099 -PTScreen moviemkv -PTLang fr -PTAmbiance night|14|
 08-favoris|-PTDemoHost http://127.0.0.1:8099 -PTScreen favorites -PTLang fr -PTAmbiance night|5|
 09-reglages|-PTDemoHost http://127.0.0.1:8099 -PTScreen settings -PTLang fr -PTAmbiance night|6|
 10-jour|-PTDemoHost http://127.0.0.1:8099 -PTScreen movies -PTLang fr -PTAmbiance day|7|
 11-arabe|-PTDemoHost http://127.0.0.1:8099 -PTScreen live -PTLang ar -PTAmbiance evening|8|
 12-arabe-reglages|-PTDemoHost http://127.0.0.1:8099 -PTScreen settings -PTLang ar -PTAmbiance night|6|
+# Big catalogue (70 000 films, BIG=1 server on port 8098): load time and smoothness, read in the app log.
+13-gros-catalogue|-PTReset YES -PTDemoHost http://127.0.0.1:8098 -PTScreen movies -PTLang fr -PTAmbiance night|35|

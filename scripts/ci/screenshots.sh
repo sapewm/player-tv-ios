@@ -11,7 +11,9 @@ mkdir -p "$OUT"
 if [ -f tools/fake_xtream.py ]; then
   python3 tools/fake_xtream.py 8099 > "$OUT/fake-server.log" 2>&1 &
   SERVER=$!
-  sleep 2
+  BIG=1 python3 tools/fake_xtream.py 8098 > "$OUT/fake-server-big.log" 2>&1 &
+  SERVER_BIG=$!
+  sleep 4
 fi
 
 for dev in iphone ipad; do
@@ -40,4 +42,5 @@ for dev in iphone ipad; do
 done
 
 [ -n "${SERVER:-}" ] && kill "$SERVER" 2>/dev/null
+[ -n "${SERVER_BIG:-}" ] && kill "$SERVER_BIG" 2>/dev/null
 exit 0

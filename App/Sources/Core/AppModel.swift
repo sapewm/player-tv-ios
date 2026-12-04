@@ -103,7 +103,7 @@ final class AppModel: ObservableObject {
         if let l = args.string(forKey: "PTLang") { lang = l }
         if let a = args.string(forKey: "PTAmbiance"), let amb = Ambiance(rawValue: a) { ambiance = amb }
         switch demoScreen {
-        case "movies", "movie", "search": selectedTab = 1
+        case "movies", "movie", "search", "moviemkv": selectedTab = 1
         case "series", "seriesdetail": selectedTab = 2
         case "favorites": selectedTab = 3
         case "settings": selectedTab = 4

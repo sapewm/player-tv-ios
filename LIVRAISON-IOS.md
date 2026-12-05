@@ -1,13 +1,40 @@
 # Player TV pour iPhone et iPad — livraison
 
-**Version : v1.0** (iOS 16 ou plus, iPhone et iPad).
+**Version : v1.2** (iOS 16 ou plus, iPhone et iPad).
 
 - Fichier à installer : `C:\TV\iptv-ios\dist\PlayerTV-unsigned.ipa` (≈ 51 Mo, même fichier que
-  `PlayerTV-v1.0-unsigned.ipa`, gardé pour un retour arrière). Empreinte SHA-256 (aussi dans
-  `dist\PlayerTV-unsigned.ipa.sha256`) :
-  `2f46caa0136bb21d5e6460de5fc627b480d1aaf15962ad911603ac7fa9885741`
-- Le même fichier est sur la page de la version : https://github.com/sapewm/player-tv-ios/releases/tag/v1.0
+  `PlayerTV-v1.2-unsigned.ipa`). Empreinte SHA-256 (aussi dans `dist\PlayerTV-unsigned.ipa.sha256`) :
+  `991d5ec19f2f12f4b583e8a324c7acd3ad3a5271418ea9cbb46245ef778a60b9`
+- Les versions précédentes restent à côté, pour un retour arrière :
+  - `PlayerTV-v1.1-unsigned.ipa` (SHA-256 `8a907bf24fedf550d7cd1b9c67e5499fcec992c0ee5bb2c11b6d74b864a65a59`) ;
+  - `PlayerTV-v1.0-unsigned.ipa` (SHA-256 `2f46caa0136bb21d5e6460de5fc627b480d1aaf15962ad911603ac7fa9885741`).
+- Les mêmes fichiers sont sur les pages des versions :
+  https://github.com/sapewm/player-tv-ios/releases/tag/v1.2 (et `v1.1`, `v1.0`).
 - Les captures d'écran vérifiées (iPhone et iPad) sont dans `C:\TV\iptv-ios\captures\`.
+- Une nouvelle version s'installe **par-dessus** l'ancienne avec Sideloadly (étape 3) : profils, favoris,
+  reprises et réglages sont gardés.
+
+## Nouveautés
+
+**v1.1**
+- L'écran reste allumé pendant la lecture, y compris avec le lecteur VLC (.ts, .mkv).
+- **Double-tap** à gauche de la vidéo : recule de 10 s ; à droite : avance de 10 s ; au milieu : pause.
+- Titre et commandes (lecture, pause, précédent, suivant) sur **l'écran verrouillé** et dans le centre de contrôle.
+
+**v1.2**
+- **Journal beaucoup plus complet**, pour comprendre une panne après coup (voir « Journal » plus bas) :
+  - les **plantages** sont écrits au moment même (avec l'endroit du code) ;
+  - au démarrage suivant, le journal dit **comment s'est terminée l'exécution précédente** : normalement, en
+    arrière-plan, par un plantage, ou brutalement à l'écran (mémoire saturée, appli bloquée) et quelle vidéo
+    était ouverte ;
+  - la vie de l'appli : arrière-plan, retour, écran verrouillé, manque de mémoire, chaleur, économie d'énergie,
+    type de réseau (Wi-Fi, données mobiles, aucune connexion), son interrompu (appel), casque ou AirPlay ;
+  - le lecteur : moteur utilisé, temps de démarrage, **coupures** (quand, combien de temps), fin de la vidéo,
+    suivant / précédent, pistes choisies, débit mesuré, erreurs du flux ;
+  - les **rapports d'iOS** (plantage, blocage, démarrage lent) quand iOS les fournit.
+- Le journal est visible dans l'app **Fichiers** et depuis le PC ; « Partager le journal » envoie tous les jours
+  gardés (3 jours) et les rapports d'iOS.
+- Le modèle exact de l'appareil et sa mémoire sont notés au démarrage.
 
 ## Installer l'appli sur ton iPhone (ou iPad), pas à pas
 
@@ -56,12 +83,24 @@ demande aucun abonnement développeur. Compte environ 15 minutes la première fo
 - **Sideloadly affiche une erreur de connexion Apple** : retape le mot de passe. Avec la double authentification,
   attends le code sur l'iPhone.
 - **Une vidéo ne se lance pas** : *Réglages > Redémarrer la connexion*, puis réessaie.
-  - Si ça ne passe toujours pas, ouvre *Réglages > Journal de l'appli > Partager le journal*.
-  - Le journal ne contient ni adresse de serveur, ni IP, ni identifiant : tu peux me le donner tel quel.
+  - Si ça ne passe toujours pas, envoie-moi le journal (voir ci-dessous).
+- **L'appli se ferme toute seule, se fige ou coupe la vidéo** : rouvre-la une fois (c'est ce redémarrage qui
+  écrit dans le journal comment elle s'est arrêtée), puis envoie-moi le journal.
+
+### Journal : comment me le transmettre
+Le journal ne contient ni adresse de serveur, ni IP, ni identifiant : tu peux me le donner tel quel. Il garde
+les 3 derniers jours. Trois façons de le récupérer :
+1. **Depuis l'appli** : *Réglages > Partager le journal*, puis AirDrop, Mail, WhatsApp, « Enregistrer dans
+   Fichiers »… On peut aussi le lire directement : *Réglages > Journal de l'appli*.
+2. **App Fichiers** de l'iPhone : *Parcourir > Sur mon iPhone* (ou *Sur mon iPad*) *> Player TV > Journal*. Un
+   fichier par jour (`ptv-AAAA-MM-JJ.log`), plus les rapports d'iOS (`diagnostic-ios-….json`) s'il y en a.
+3. **Sur le PC, avec iTunes** (déjà installé) : brancher l'iPhone, cliquer sur l'icône de l'iPhone en haut à
+   gauche, puis *Partage de fichiers > Player TV*, sélectionner le dossier **Journal** et cliquer *Enregistrer*
+   (par exemple dans `C:\TV\iptv-ios\journal-iphone`). Je peux ensuite le lire directement.
 - Si ton abonnement n'autorise **qu'une connexion à la fois**, ne regarde pas sur deux appareils en même temps
   et ferme les autres lecteurs IPTV qui pourraient tourner.
 
-## Ce qui marche (vérifié cette nuit sur les simulateurs iPhone et iPad d'Apple)
+## Ce qui marche (vérifié sur les simulateurs iPhone et iPad d'Apple)
 
 Tout a été construit et testé automatiquement sur les Mac de GitHub (Xcode 26.6, iOS 26.5). J'ai utilisé
 un **faux serveur Xtream** monté pour l'occasion : chaînes, films et séries inventés, vidéos de test. Le vrai
@@ -104,15 +143,26 @@ serveur n'a jamais été contacté.
 - **Français, anglais, arabe.** En arabe, tout passe de droite à gauche.
 - **Ambiances** Jour, Soirée et Nuit, ou Auto selon l'heure. L'appli reprend le logo et les couleurs Player TV
   (Encre et Lagon).
-- **Journal** sans URL, ni IP, ni identifiant (vérifié par un test automatique), gardé 3 jours.
-- **15 tests automatiques** au vert. Ils couvrent :
+- **Journal** sans URL, ni IP, ni identifiant (vérifié par un test automatique), gardé 3 jours, visible dans
+  l'app Fichiers. Essai fait sur les simulateurs : l'appli a été **plantée exprès deux fois** (une exception,
+  puis une erreur fatale Swift) ; à chaque redémarrage, le journal a bien noté le plantage précédent. Une exécution arrêtée de force pendant
+  qu'elle était à l'écran est elle aussi signalée au démarrage suivant (« arrêtée BRUTALEMENT »).
+- **Playlist M3U** : les chaînes et leurs catégories s'affichent dans Live (essai fait). Une playlist M3U ne
+  dit pas ce qui est film ou série : tout va dans Live, Films et Séries restent vides avec ce type de profil.
+- **Reprise et épisode suivant** (essai v1.2) : un épisode repris à 2:50 passe tout seul à l'épisode suivant
+  au début du générique de fin.
+- **Un test « au doigt »** sur le simulateur iPhone (v1.2) : connexion, ouverture d'une chaîne, un toucher
+  cache puis affiche les commandes, bouton Retour, retour à la liste. Réussi.
+- **22 tests automatiques** au vert (15 en v1.0). Ils couvrent :
   - les lecteurs M3U et Xtream, y compris les réponses « bancales » des serveurs ;
   - les identifiants uniques dans une playlist M3U (le bug des doublons de la version Android est évité) ;
   - l'ordre naturel des épisodes ;
   - le nettoyage du journal ;
   - la règle de reprise ;
   - les favoris ;
-  - la lecture .ts et .mkv par VLC.
+  - la lecture .ts et .mkv par VLC ;
+  - le journal (v1.2) : écriture immédiate en cas de plantage, dossier visible dans Fichiers, diagnostic de
+    la fin de l'exécution précédente.
 
 ## Ce qui n'a pas pu être vérifié sans iPhone
 
@@ -124,8 +174,13 @@ serveur n'a jamais été contacté.
   - que le direct démarre en .m3u8, ou bascule bien en .ts.
 - **Les vitesses réelles.** Le premier chargement dépend du serveur et de la connexion de l'iPhone ; les
   mesures de cette nuit viennent d'un Mac.
-- **L'image dans l'image, AirPlay, le son écran verrouillé** : le code est là, mais le simulateur ne permet
-  pas de les tester.
+- **L'image dans l'image, AirPlay, le son écran verrouillé, les commandes de l'écran verrouillé, le
+  double-tap ±10 s** : le code est là, mais le simulateur ne permet pas de les tester vraiment.
+- **Le journal sur un vrai iPhone** :
+  - le dossier dans l'app Fichiers et dans iTunes (réglage présent dans l'IPA, vérifié, mais pas affiché sur
+    un vrai appareil) ;
+  - les rapports d'iOS (MetricKit) : iOS ne les fournit pas au simulateur, et peut-être pas à une appli
+    installée par Sideloadly. Les plantages restent notés par l'appli elle-même dans tous les cas.
 - **Le choix des pistes audio et des sous-titres** sur de vrais films à plusieurs langues : les vidéos de test
   n'ont qu'une piste.
 

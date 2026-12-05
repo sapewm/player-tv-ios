@@ -30,3 +30,6 @@ logs/
 
 # Captures vérifiées (gardées sur le PC, publiées en artefact CI)
 captures/
+
+# Journaux récupérés depuis un iPhone (privés)
+journal-iphone/

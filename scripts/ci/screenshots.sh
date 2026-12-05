@@ -37,7 +37,7 @@ for dev in iphone ipad; do
   # Each start must log how the previous run ended.
   for kind in exception swift; do
     xcrun simctl launch --terminate-running-process "$UDID" "$BID" -PTCrashTest "$kind" -PTScreen settings -PTLang fr > /dev/null 2>&1
-    sleep 7
+    sleep 11
   done
   xcrun simctl launch --terminate-running-process "$UDID" "$BID" -PTScreen settings -PTLang fr -PTAmbiance night > /dev/null 2>&1
   sleep 6

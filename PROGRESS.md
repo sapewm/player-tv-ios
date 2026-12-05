@@ -1,15 +1,12 @@
-ÉTAT : EN COURS
+ÉTAT : TERMINÉ
 
 # Player TV iOS — suivi de la nuit du 4 au 5 décembre 2026
 
 ## Étape en cours
-Étape 8 (5 déc., matin) : v1.2 = journal complet (plantages, fin de l'exécution précédente, cycle de vie, mémoire,
-réseau, coupures du lecteur, rapports iOS MetricKit, dossier visible dans Fichiers) + test UI tactile + captures M3U.
-La v1.1 est publiée (Release v1.1, IPA sha256 8a907bf2…, dans `dist/`).
+Aucune : v1.2 livrée le 5 déc. vers 8 h 40 (Release v1.2, IPA sha256 991d5ec1…, `dist/PlayerTV-unsigned.ipa`).
 
 ## Prochaine action
-Suivre le run CI de la v1.2. Vert : vérifier version 1.2 et captures, Release v1.2, IPA dans `dist/`, LIVRAISON-IOS.md.
-Rouge : `gh run view --log-failed`, corriger (3 essais), sinon retirer ce qui casse.
+Attendre les essais de l'utilisateur sur un vrai iPhone (Sideloadly) et son journal (LIVRAISON-IOS.md, « Journal »).
 
 ## Plan
 1. ✅ Squelette + workflow vert (build simulateur, tests, IPA non signée) — run du 4 déc. 23:2x.
@@ -23,7 +20,11 @@ Rouge : `gh run view --log-failed`, corriger (3 essais), sinon retirer ce qui ca
    dans l'Info.plist), copiée dans `dist/`, LIVRAISON-IOS.md écrit, ligne iOS ajoutée dans `C:\TV\iptv\RECAP.md`.
 7. ✅ v1.1 publiée le 5 déc. vers 8 h (run 47452452808 vert, terminé après le redémarrage du PC par Windows Update à
    1 h 29) : écran toujours allumé pendant la lecture, double-tap −10 / +10 s, commandes de l'écran verrouillé.
-8. v1.2 : journal complet, test UI tactile, captures reprise / M3U / gros catalogue en copie locale.
+8. ✅ v1.2 publiée (run 47492365007 vert, commit d758697, 22 tests unitaires + test UI au doigt réussis, IPA
+   1.2.0 (5) avec UIFileSharingEnabled vérifié) : journal complet (plantages écrits sur-le-champ, fin de
+   l'exécution précédente, vie de l'appli, mémoire, réseau, coupures du lecteur, MetricKit), dossier Journal
+   visible dans Fichiers / iTunes. Plantages de test vus dans le journal (iPhone : exception + SIGTRAP ; iPad :
+   exception, le 2e essai trop court sur iPad, attente portée à 11 s). Captures (38) dans `captures/`.
 
 ## Décisions
 - Tablette mise en pause : commit « WIP v1.5 tablette — pause pour iOS » (80c4aca) dans `C:\TV\iptv-tablette`.
@@ -44,4 +45,5 @@ Rouge : `gh run view --log-failed`, corriger (3 essais), sinon retirer ce qui ca
   fois au démarrage, ⏮ / ⏭ changent de chaîne en direct.
 
 ## Problèmes
+- M3U : tout va dans Live (pas de films ni séries pour ce type de profil), comme prévu.
 - Le PC a redémarré à 1 h 29 (mise à jour Windows 11 26H2) : session de nuit arrêtée, reprise le matin.

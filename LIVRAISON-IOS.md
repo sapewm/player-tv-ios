@@ -1,15 +1,16 @@
 # Player TV pour iPhone et iPad — livraison
 
-**Version : v1.2** (iOS 16 ou plus, iPhone et iPad).
+**Version : v1.3** (iOS 16 ou plus, iPhone et iPad).
 
-- Fichier à installer : `C:\TV\iptv-ios\dist\PlayerTV-unsigned.ipa` (≈ 51 Mo, même fichier que
-  `PlayerTV-v1.2-unsigned.ipa`). Empreinte SHA-256 (aussi dans `dist\PlayerTV-unsigned.ipa.sha256`) :
-  `991d5ec19f2f12f4b583e8a324c7acd3ad3a5271418ea9cbb46245ef778a60b9`
+- Fichier à installer : `C:\TV\iptv-ios\dist\PlayerTV-unsigned.ipa` (≈ 52 Mo, même fichier que
+  `PlayerTV-v1.3-unsigned.ipa`). Empreinte SHA-256 (aussi dans `dist\PlayerTV-unsigned.ipa.sha256`) :
+  `3f5b94270269e08905d451df9f779b95d5712f56cece4340f34222a814c4f9b2`
 - Les versions précédentes restent à côté, pour un retour arrière :
+  - `PlayerTV-v1.2-unsigned.ipa` (SHA-256 `991d5ec19f2f12f4b583e8a324c7acd3ad3a5271418ea9cbb46245ef778a60b9`) ;
   - `PlayerTV-v1.1-unsigned.ipa` (SHA-256 `8a907bf24fedf550d7cd1b9c67e5499fcec992c0ee5bb2c11b6d74b864a65a59`) ;
   - `PlayerTV-v1.0-unsigned.ipa` (SHA-256 `2f46caa0136bb21d5e6460de5fc627b480d1aaf15962ad911603ac7fa9885741`).
 - Les mêmes fichiers sont sur les pages des versions :
-  https://github.com/sapewm/player-tv-ios/releases/tag/v1.2 (et `v1.1`, `v1.0`).
+  https://github.com/sapewm/player-tv-ios/releases/tag/v1.3 (et `v1.2`, `v1.1`, `v1.0`).
 - Les captures d'écran vérifiées (iPhone et iPad) sont dans `C:\TV\iptv-ios\captures\`.
 - Une nouvelle version s'installe **par-dessus** l'ancienne avec Sideloadly (étape 3) : profils, favoris,
   reprises et réglages sont gardés.
@@ -35,6 +36,54 @@
 - Le journal est visible dans l'app **Fichiers** et depuis le PC ; « Partager le journal » envoie tous les jours
   gardés (3 jours) et les rapports d'iOS.
 - Le modèle exact de l'appareil et sa mémoire sont notés au démarrage.
+
+**v1.3**
+- **Téléchargements** (films et épisodes, bouton ⬇ sur les fiches, « Télécharger la saison » sur une série) :
+  - un seul à la fois ; une fenêtre dit la taille, le temps estimé et la place libre avant de commencer ;
+  - *Réglages > Téléchargements* : **vitesse maximale** 1 Mo/s (par défaut), 3, 5 Mo/s ou Illimitée, et
+    **Wi-Fi seulement** (oui par défaut) ;
+  - **avec une vitesse limitée, l'appli doit rester ouverte** : le téléchargement se fait au premier plan et
+    l'écran reste allumé (un bandeau le rappelle). En **« Illimitée »**, iOS continue même appli fermée ;
+  - il se met **en pause pendant que tu regardes une vidéo** (une seule connexion sur le compte), puis reprend
+    là où il en était ; s'il est refusé ou coupé, il réessaie toutes les 5 min (nombre d'essais limité) ;
+  - **où vont les fichiers** : les **.mp4 / .m4v / .mov vont dans Photos**, album « Player TV » (iOS demande
+    l'accès à Photos la première fois). Les **autres formats (.mkv, .ts, .avi…) vont dans Fichiers > Sur mon
+    iPhone > Player TV > Téléchargements** : ceux-là **disparaissent si tu supprimes l'appli** ;
+  - un .mp4 à plusieurs langues est réécrit pour ne garder que la langue audio par défaut (moins lourd) ;
+  - onglet **Favoris > Téléchargés** : progression, lecture **hors connexion**, annuler, réessayer, supprimer
+    (supprimer ici supprime aussi le fichier ou la vidéo de Photos).
+- **Gestes dans le lecteur** :
+  - doigt maintenu **à droite** : lecture **x2** tant que le doigt reste ; **à gauche** : recul rapide (l'image
+    change toutes les 2 s en streaming) ; pas en direct ;
+  - glisser vertical **à droite : luminosité** (remise comme avant en sortant du lecteur), **à gauche : volume** ;
+  - en direct, glisser **horizontal** : chaîne suivante / précédente, avec un bandeau ; bouton
+    **« Chaîne précédente »** pour revenir à la dernière chaîne regardée ;
+  - **pincer** : remplir l'écran / ajuster ; menu ⋯ > **Format d'image** : Ajuster, Remplir, Zoom, 16:9, 4:3 ;
+  - **cadenas** : bloque l'écran (les touchers ne font plus rien) ; appui long sur le cadenas pour débloquer ;
+  - aucun geste ne démarre sur les bords de l'écran (pour ne pas gêner ceux d'iOS) ; toucher court et
+    double-tap ±10 s inchangés.
+- **Reconnexion automatique** si le flux coupe : 5 essais au plus (2, 5, 10, 30, 30 s), « Reconnexion… (n/5) »
+  à l'écran, puis le message d'erreur avec « Réessayer ».
+- **Guide des programmes** en direct : programme en cours et suivant sur la ligne de la chaîne et dans le
+  lecteur (demandé au serveur seulement à l'affichage, gardé 30 min).
+- **Minuterie** (menu ⋯ du lecteur) : 30, 60, 90 min ou fin de l'épisode / du film ; une minute avant, un
+  bandeau « Arrêt dans 1 min » avec **« Continuer »**.
+- **Catégories masquées ou verrouillées** (*Réglages > Catégories*) : une catégorie masquée disparaît des
+  listes et de la recherche ; une catégorie verrouillée demande un **code PIN** (4 chiffres, demandé une fois
+  par ouverture de l'appli). L'appli propose de verrouiller les catégories « adultes » (XXX, Adult, +18…).
+- **Badge « Nouveau »** sur une série favorite quand le serveur y a ajouté des épisodes ; il part quand on
+  ouvre la série.
+- **Sous-titres** (*Réglages > Sous-titres*) : taille et fond. Décalage ±0,5 s dans le lecteur, seulement pour
+  les vidéos lues par VLC (.mkv, .ts…).
+- **Bande-annonce** : bouton « ▶ Bande-annonce » sur la fiche d'un film ou d'une série quand le serveur en
+  donne une. Il ouvre YouTube (l'appli, sinon le navigateur) ; rien ne se lance tout seul.
+- **Journal** : il contient désormais **l'adresse du serveur, ton identifiant et ton mot de passe** (pour que
+  je puisse reproduire un problème). Un avertissement l'indique dans les Réglages (FR, EN, AR).
+- **Nouveau dans les Réglages** : *Sous-titres* (taille, fond), *Téléchargements* (vitesse maximale, Wi-Fi
+  seulement, où vont les fichiers), *Catégories* (masquer, verrouiller, code PIN), et l'avertissement du journal.
+  Dans le lecteur, menu ⋯ : format d'image, minuterie, décalage des sous-titres (VLC).
+- Pas fait : le **mode nuit** (compression du son) — VLCKit ne permet pas de l'activer proprement en cours de
+  lecture et AVPlayer n'a pas de compresseur simple.
 
 ## Installer l'appli sur ton iPhone (ou iPad), pas à pas
 
@@ -88,7 +137,8 @@ demande aucun abonnement développeur. Compte environ 15 minutes la première fo
   écrit dans le journal comment elle s'est arrêtée), puis envoie-moi le journal.
 
 ### Journal : comment me le transmettre
-Le journal ne contient ni adresse de serveur, ni IP, ni identifiant : tu peux me le donner tel quel. Il garde
+**Attention (depuis la v1.3) : le journal contient l'adresse de ton serveur, ton identifiant et ton mot de
+passe.** Ne l'envoie qu'à quelqu'un de confiance (moi). Il garde
 les 3 derniers jours. Trois façons de le récupérer :
 1. **Depuis l'appli** : *Réglages > Partager le journal*, puis AirDrop, Mail, WhatsApp, « Enregistrer dans
    Fichiers »… On peut aussi le lire directement : *Réglages > Journal de l'appli*.
@@ -105,6 +155,26 @@ les 3 derniers jours. Trois façons de le récupérer :
 Tout a été construit et testé automatiquement sur les Mac de GitHub (Xcode 26.6, iOS 26.5). J'ai utilisé
 un **faux serveur Xtream** monté pour l'occasion : chaînes, films et séries inventés, vidéos de test. Le vrai
 serveur n'a jamais été contacté.
+
+**Vérifié en v1.3** (journaux de l'appli et captures des simulateurs, faux serveur local) :
+- **Téléchargements** : fenêtre de confirmation (taille, temps estimé, place libre) ; **1 Mo/s mesuré à
+  1,07–1,11 Mo/s** sur 5 s (test automatique) ; reprise après arrêt de l'appli par **HTTP Range** (« reprise à
+  8,0 Mo ») ; **pause pendant une lecture** puis reprise ; refus du serveur (403, une seule connexion) puis
+  **nouvel essai** réussi ; .mkv rangé dans Fichiers et **lu hors connexion** ; mp4 à deux langues **réécrit
+  sans réencodage** avec la seule langue audio des Réglages (« fr » gardé sur « fra, eng ») ; en « Auto »,
+  le fichier est gardé entier.
+  La limite est une moyenne par blocs de 2 s : sur les petits fichiers de test (12 Mo), 3 et 5 Mo/s ont
+  donné 5,6 Mo/s, car le dernier bloc n'attend pas ; seul 1 Mo/s a été mesuré sur la durée.
+- **Gestes « au doigt »** (test automatique sur le simulateur iPhone) : maintien à droite = x2, à gauche =
+  recul, maintien sur le bord = rien, pincer = remplir / ajuster, cadenas puis appui long pour débloquer,
+  glisser en direct = chaîne suivante, maintien en direct = rien, bouton « Chaîne précédente ».
+- **Reconnexion** : flux coupé par le faux serveur → « Reconnexion… (2/5) » à l'écran, essais espacés, puis
+  lecture qui repart quand le serveur revient.
+- **Guide** (en cours / ensuite) sur les lignes et dans le lecteur, **minuterie** (bandeau « Arrêt dans 1 min »
+  avec « Continuer »), **formats** Remplir et 4:3, **catégorie verrouillée** et **code PIN**, catégorie
+  adulte repérée, **badge « Nouveau »** (grille, Favoris et onglet), **bouton Bande-annonce** (films et séries
+  qui en ont une), Réglages Sous-titres / Téléchargements / Catégories, avertissement du journal en arabe.
+- **37 tests automatiques** au vert (22 en v1.2).
 
 - **Connexion** Xtream Codes ou playlist M3U, plusieurs serveurs possibles (Réglages > Mes serveurs : choisir,
   modifier, supprimer, ajouter). Le compte est vérifié avant d'être enregistré. Les identifiants sont gardés
@@ -143,8 +213,9 @@ serveur n'a jamais été contacté.
 - **Français, anglais, arabe.** En arabe, tout passe de droite à gauche.
 - **Ambiances** Jour, Soirée et Nuit, ou Auto selon l'heure. L'appli reprend le logo et les couleurs Player TV
   (Encre et Lagon).
-- **Journal** sans URL, ni IP, ni identifiant (vérifié par un test automatique), gardé 3 jours, visible dans
-  l'app Fichiers. Essai fait sur les simulateurs : l'appli a été **plantée exprès deux fois** (une exception,
+- **Journal** gardé 3 jours, visible dans l'app Fichiers. Depuis la v1.3 il note le serveur, l'identifiant et
+  le mot de passe du profil actif (vérifié par un test automatique et sur les journaux des simulateurs, qui ne
+  contiennent que le faux serveur local). Essai fait sur les simulateurs : l'appli a été **plantée exprès deux fois** (une exception,
   puis une erreur fatale Swift) ; à chaque redémarrage, le journal a bien noté le plantage précédent. Une exécution arrêtée de force pendant
   qu'elle était à l'écran est elle aussi signalée au démarrage suivant (« arrêtée BRUTALEMENT »).
 - **Playlist M3U** : les chaînes et leurs catégories s'affichent dans Live (essai fait). Une playlist M3U ne
@@ -165,6 +236,20 @@ serveur n'a jamais été contacté.
     la fin de l'exécution précédente.
 
 ## Ce qui n'a pas pu être vérifié sans iPhone
+
+**v1.3, à essayer sur ton iPhone :**
+- **Photos** : l'accès complet (album « Player TV », suppression depuis l'appli). Sur le simulateur, seul
+  l'accès « ajout seul » a pu être donné : la vidéo y est ajoutée sans l'album.
+- **« Illimitée » appli fermée** (session d'arrière-plan d'iOS) : sur le simulateur elle échoue tout de suite
+  (« unknown error ») ; l'appli repart alors au premier plan, sans limite. Sur l'iPhone : lancer un
+  téléchargement en Illimitée, fermer l'appli, vérifier qu'il avance.
+- **Luminosité et volume** au glisser : le simulateur n'a ni vraie luminosité ni vrai volume.
+- **La vitesse réelle** sur ton serveur, et qu'il accepte les demandes par morceaux (HTTP Range).
+- **YouTube** (bande-annonce), **taille et fond des sous-titres avec VLC** (option passée à VLC, effet non vu :
+  les vidéos de test n'ont pas de sous-titres), **décalage des sous-titres** (VLC seulement), rapports MetricKit.
+- **Pas fait** : le mode nuit (voir Nouveautés).
+
+**Versions précédentes :**
 
 - **L'installation réelle avec Sideloadly.** L'IPA est construite comme il faut (non signée, VLC embarqué et
   vérifié), mais seul un vrai iPhone le confirmera.

@@ -1,13 +1,28 @@
-ÉTAT : EN COURS
+ÉTAT : TERMINÉ
 
-# v1.3 (5 déc. 2026) — en cours
+# v1.3 (5 déc. 2026) — livrée
 - Étape : lecture du SPEC v1.6 et du code faite ; plan : journal + téléchargements + gestes d'abord, puis reconnexion, zapping, guide, minuterie, catégories/PIN, badge, format, sous-titres, cadenas, bande-annonce.
 - Branche de travail : `v13` (fusion dans main à la fin, sans force).
 - Code écrit (non compilé) : journal (profil en clair), téléchargements (Downloads.swift, DownloadsUI.swift),
   gestes (Gestures.swift), lecteur (reconnexion, zapping, guide, minuterie, format, cadenas, décalage VLC),
   catégories + PIN, badge Nouveau, bande-annonce, Réglages. Faux serveur : down=1, catégorie adulte de test.
   Tests unitaires V13Tests, tests UI des gestes, contrôle CI des journaux (check_logs.py), captures 20 à 48.
-- Prochaine action : 1er push sur `v13`, corriger les erreurs de compilation, puis revoir les captures.
+- Runs : 47506139297, 47506389192, 47511787467, 47513770092 en échec (compilation, débit, VLC qui bloquait la
+  fin des tests) ; 47515724130 vert (37 tests, 1 Mo/s mesuré à 1,11 Mo/s, reprise 206) mais captures v1.3 restées
+  sur le profil M3U (films vides) et test UI des gestes fait sur le film de 6 s (fini trop tôt).
+- af2d1d1 : run 47519693226 vert ; 3 tests UI réussis (x2, recul, bord, cadenas, zapping, chaîne précédente
+  vus dans le journal ; glisser luminosité / volume et pincer non reçus par XCUITest en paysage). Captures revues :
+  alerte Photos (photos-add après photos) sur 43-48, session d'arrière-plan en échec -1 sur le simulateur,
+  reconnexion trop lente avec VLC (25 s) pour la capture 29.
+- Runs suivants : 47523694829 annulé (remplacé), 47524213273 vert (commandes restées affichées après un
+  démarrage lent : corrigé), 47528692675 vert (glisser vertical pris pour horizontal : corrigé ; tous les gestes
+  vus ensuite), 47532755106 vert (test du débit sauté : serveur lent à répondre ; 416 sur un fichier déjà complet :
+  corrigé).
+- Run final 47536825750 vert sur 1f76b66 (37 tests, 1 Mo/s mesuré à 1,11 Mo/s, 3 tests UI : tous les gestes
+  vus dans le journal ; captures 20-48 revues). main avancé en fast-forward, tag v1.3 (runs en double
+  47541017009 et 47541020377 annulés), Release v1.3 (IPA 1.3.0 (6), MobileVLCKit dans Frameworks/,
+  sha256 3f5b9427…f9b2), copie dans dist/, captures dans captures/ (76), LIVRAISON-IOS.md à jour.
+- Reste à essayer sur un vrai iPhone : voir LIVRAISON-IOS.md, « Ce qui n'a pas pu être vérifié ».
 
 
 # Player TV iOS — suivi de la nuit du 4 au 5 décembre 2026

@@ -921,18 +921,19 @@ final class BackgroundDownloadDelegate: NSObject, URLSessionDownloadDelegate {
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
         let tag = downloadTask.taskDescription
         let status = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0
-        var error: String?
+        var problem: String?
         if let t = DownloadManager.parseTag(tag), (200..<300).contains(status) {
             do {
                 try Self.merge(location, into: DownloadManager.partURL(t.id), base: t.base, partial: status == 206)
             } catch {
-                error = "fichier non enregistré (\(AppLog.describe(error)))"
+                problem = "fichier non enregistré (\(AppLog.describe(error)))"
             }
         } else {
-            error = "HTTP \(status)"
+            problem = "HTTP \(status)"
         }
+        let result = problem
         DispatchQueue.main.async {
-            MainActor.assumeIsolated { DownloadManager.shared.bgFinished(tag, status: status, error: error) }
+            MainActor.assumeIsolated { DownloadManager.shared.bgFinished(tag, status: status, error: result) }
         }
     }
 

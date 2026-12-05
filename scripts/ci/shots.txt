@@ -14,4 +14,4 @@
 11-arabe|-PTDemoHost http://127.0.0.1:8099 -PTScreen live -PTLang ar -PTAmbiance evening|8|
 12-arabe-reglages|-PTDemoHost http://127.0.0.1:8099 -PTScreen settings -PTLang ar -PTAmbiance night|6|
 # Big catalogue (70 000 films, BIG=1 server on port 8098): load time and smoothness, read in the app log.
-13-gros-catalogue|-PTReset YES -PTDemoHost http://127.0.0.1:8098 -PTScreen movies -PTLang fr -PTAmbiance night|35|
+13-gros-catalogue|-PTReset YES -PTDemoHost http://127.0.0.1:8098 -PTScreen movies -PTLang fr -PTAmbiance night|20|

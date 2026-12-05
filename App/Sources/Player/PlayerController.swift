@@ -1,4 +1,5 @@
 import AVFoundation
+import MediaPlayer
 import SwiftUI
 import UIKit
 
@@ -61,6 +62,9 @@ final class PlayerController: ObservableObject {
     func begin() {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         try? AVAudioSession.sharedInstance().setActive(true)
+        // No auto-lock during a video (AVPlayer does it alone, VLC does not).
+        UIApplication.shared.isIdleTimerDisabled = true
+        setupRemoteCommands()
         startCurrent()
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.update() }
@@ -73,6 +77,8 @@ final class PlayerController: ObservableObject {
         hideTask?.cancel()
         saveProgress()
         engine.stop()
+        UIApplication.shared.isIdleTimerDisabled = false
+        removeRemoteCommands()
         AppLog.i("Lecteur", "Lecteur fermé à \(TimeText.clock(position))" + (duration > 0 ? " / \(TimeText.clock(duration))" : ""))
     }
 
@@ -127,6 +133,7 @@ final class PlayerController: ObservableObject {
         tick += 1
         if tick % 10 == 0 { saveProgress() }
         if tick % 4 == 0 { refreshTracks() }
+        if tick % 10 == 1 { updateNowPlaying() }
         // End credits: arm once the video has been seen before the credits, then go to the next episode.
         if isEpisode && duration > 0 && position > 1 && position < duration - Double(model.endingSec) { autoNextArmed = true }
         if inEnding && autoNextArmed && nextItem != nil && !advancing && scrubbing == nil {
@@ -228,6 +235,53 @@ final class PlayerController: ObservableObject {
 
     func startPiP() { engine.pipController?.startPictureInPicture() }
     var canPiP: Bool { engine.pipController != nil }
+
+    /// Double tap on the video: left third −10 s, right third +10 s, middle play / pause.
+    func doubleTap(at fraction: Double) {
+        if isLive || fraction > 0.35 && fraction < 0.65 {
+            togglePlay()
+        } else {
+            jump(fraction <= 0.35 ? -10 : 10)
+        }
+    }
+
+    // MARK: lock screen and Control Center
+
+    private var commandTargets: [(MPRemoteCommand, Any)] = []
+
+    private func setupRemoteCommands() {
+        let c = MPRemoteCommandCenter.shared()
+        func add(_ cmd: MPRemoteCommand, _ action: @escaping (PlayerController) -> Void) {
+            cmd.isEnabled = true
+            let t = cmd.addTarget { [weak self] _ in
+                Task { @MainActor in if let self { action(self) } }
+                return .success
+            }
+            commandTargets.append((cmd, t))
+        }
+        add(c.playCommand) { $0.engine.play(); $0.isPlaying = true }
+        add(c.pauseCommand) { $0.engine.pause(); $0.isPlaying = false }
+        add(c.togglePlayPauseCommand) { $0.togglePlay() }
+        add(c.nextTrackCommand) { $0.goNext() }
+        add(c.previousTrackCommand) { $0.goPrevious() }
+    }
+
+    private func removeRemoteCommands() {
+        for (cmd, t) in commandTargets { cmd.removeTarget(t) }
+        commandTargets = []
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+    }
+
+    private func updateNowPlaying() {
+        var info: [String: Any] = [MPMediaItemPropertyTitle: item.name, MPNowPlayingInfoPropertyIsLiveStream: isLive,
+                                   MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? speed : 0.0]
+        if !item.categoryName.isEmpty { info[MPMediaItemPropertyAlbumTitle] = item.categoryName }
+        if !isLive {
+            info[MPMediaItemPropertyPlaybackDuration] = duration
+            info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = position
+        }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
 
     // MARK: controls visibility
 

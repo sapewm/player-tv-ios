@@ -3,11 +3,13 @@
 # Player TV iOS — suivi de la nuit du 4 au 5 décembre 2026
 
 ## Étape en cours
-Étape 6 : v1.0 = code de la v0.2 (vert, captures vérifiées) avec le numéro de version 1.0.0.
+Étape 7 : v1.1 (écran toujours allumé pendant la lecture, double-tap ±10 s, commandes écran verrouillé).
+**La v1.0 est livrée** : rien de ce qui suit ne doit la casser (dist/ garde `PlayerTV-v1.0-unsigned.ipa`).
 
 ## Prochaine action
-Suivre le run CI de la v1.0 (`gh run watch`), publier la Release v1.0 (`--target` = commit du run vert),
-copier IPA + sha256 dans `dist/`, captures dans `captures/`, finir LIVRAISON-IOS.md, ligne dans RECAP.md.
+Suivre le run CI de la v1.1. S'il est vert : Release v1.1, copier l'IPA dans `dist/` (la v1.0 reste à côté),
+mettre à jour LIVRAISON-IOS.md. S'il échoue : corriger (3 essais max) ou revenir au code de la v1.0 sur main
+(nouveau commit, jamais de push --force) pour que main reste vert.
 
 ## Plan
 1. ✅ Squelette + workflow vert (build simulateur, tests, IPA non signée) — run du 4 déc. 23:2x.
@@ -16,8 +18,11 @@ copier IPA + sha256 dans `dist/`, captures dans `captures/`, finir LIVRAISON-IOS
    favoris, Réglages, arabe, gros catalogue (70 000 films chargés en 3,4 s).
 3. ✅ v0.2 publiée (run 47446041255 vert, captures revues : dates FR/AR, grille iPad, barres corrigées).
 4. ✅ (avancé) VLCKit validé sur une branche d'essai : lecture .ts et .mkv en test sur simulateur.
-5. Captures iPhone / iPad avec un faux serveur Xtream (`tools/fake_xtream.py`), vérifiées.
-6. v1.0 : Release avec l'IPA, LIVRAISON-IOS.md, ligne dans RECAP.md. Puis v1.1… si le temps le permet.
+5. ✅ Captures iPhone / iPad avec un faux serveur Xtream (`tools/fake_xtream.py`), vérifiées, copiées dans `captures/` (28).
+6. ✅ v1.0 publiée vers 1 h 10 (run 47449415194 vert, commit cfc375c, IPA sha256 2f46caa0…, version 1.0.0 vérifiée
+   dans l'Info.plist), copiée dans `dist/`, LIVRAISON-IOS.md écrit, ligne iOS ajoutée dans `C:\TV\iptv\RECAP.md`.
+7. v1.1 : écran toujours allumé pendant la lecture (VLC ne le faisait pas), double-tap gauche / droite = −10 / +10 s,
+   titre et lecture / pause / ⏮ / ⏭ sur l'écran verrouillé et le centre de contrôle.
 
 ## Décisions
 - Tablette mise en pause : commit « WIP v1.5 tablette — pause pour iOS » (80c4aca) dans `C:\TV\iptv-tablette`.

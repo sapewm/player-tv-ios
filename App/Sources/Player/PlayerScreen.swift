@@ -18,8 +18,14 @@ struct PlayerScreen: View {
         ZStack {
             Color.black.ignoresSafeArea()
             EngineHost(view: ctl.engine.videoView, generation: ctl.engineGeneration).ignoresSafeArea()
-            Color.black.opacity(0.001).contentShape(Rectangle()).ignoresSafeArea()
-                .onTapGesture { ctl.toggleControls() }
+            GeometryReader { g in
+                Color.black.opacity(0.001).contentShape(Rectangle())
+                    .gesture(SpatialTapGesture(count: 2)
+                        .onEnded { v in ctl.doubleTap(at: g.size.width > 0 ? v.location.x / g.size.width : 0.5) }
+                        .exclusively(before: TapGesture().onEnded { ctl.toggleControls() }))
+            }
+            .environment(\.layoutDirection, .leftToRight)
+            .ignoresSafeArea()
             if ctl.buffering && !ctl.failed {
                 ProgressView().progressViewStyle(.circular).tint(.white).scaleEffect(1.5).allowsHitTesting(false)
             }

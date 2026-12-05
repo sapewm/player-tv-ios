@@ -167,7 +167,9 @@ struct DownloadsList: View {
             // Screenshot run: plays the first finished download (offline playback).
             guard model.demoScreen == "downloadplay" else { return }
             try? await Task.sleep(nanoseconds: 1_500_000_000)
-            if let d = dm.items.first(where: { $0.state == .done }) { open(d) }
+            // A file of the app first (a video in Photos needs the full Photos access to be read back).
+            let done = dm.items.filter { $0.state == .done }
+            if let d = done.first(where: { $0.filePath != nil }) ?? done.first { open(d) }
         }
     }
 
@@ -239,7 +241,7 @@ struct DownloadRow: View {
             default: return t.dlWaitApp + " · " + sizes
             }
         case .saving: return t.dlSaving
-        case .done: return (d.photoId != nil ? t.dlInPhotos : t.dlInFiles) + " · " + t.size(d.total > 0 ? d.total : d.received)
+        case .done: return (d.photoId != nil ? (d.inAlbum == false ? t.dlInPhotosNoAlbum : t.dlInPhotos) : t.dlInFiles) + " · " + t.size(d.total > 0 ? d.total : d.received)
         case .failed:
             let why: String
             switch d.reason {

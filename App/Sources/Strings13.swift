@@ -62,6 +62,7 @@ struct Tx {
     var dlWaitApp: String { p("En pause : reprend à l'ouverture de l'appli", "Paused: resumes when the app is open", "متوقف: يُستأنف عند فتح التطبيق") }
     var dlSaving: String { p("Enregistrement…", "Saving…", "جارٍ الحفظ…") }
     var dlInPhotos: String { p("Dans Photos (album Player TV)", "In Photos (Player TV album)", "في الصور (ألبوم Player TV)") }
+    var dlInPhotosNoAlbum: String { p("Dans Photos", "In Photos", "في الصور") }
     var dlInFiles: String { p("Dans Fichiers > Player TV > Téléchargements", "In Files > Player TV > Téléchargements", "في الملفات > Player TV > Téléchargements") }
     func dlFailed(_ why: String) -> String { p("Échec : \(why)", "Failed: \(why)", "فشل: \(why)") }
     var dlWhySpace: String { p("pas assez de place", "not enough space", "مساحة غير كافية") }

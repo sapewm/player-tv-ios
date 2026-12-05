@@ -37,6 +37,7 @@ struct DownloadItem: Codable, Identifiable, Equatable {
     var nextTry: Double = 0
     var added: Double = Date().timeIntervalSince1970
     var photoId: String?         // PHAsset local identifier (Photos, album Player TV)
+    var inAlbum: Bool?           // false: saved with the « add only » access, outside the album
     var filePath: String?        // relative to Documents (Files > Player TV > Téléchargements)
     var note: String = ""
     var resumeBase: Int64 = 0    // background session: where the paused task's range started
@@ -761,12 +762,15 @@ final class DownloadManager: NSObject, ObservableObject {
             if let pid = await Self.saveToPhotos(file, name: d0.fileName) {
                 guard let i = index(id) else { return }
                 items[i].photoId = pid
+                let rw = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+                let album = rw == .authorized || rw == .limited
+                items[i].inAlbum = album
                 items[i].state = .done
                 items[i].note = note
                 items[i].received = max(items[i].received, Self.fileSize(file))
                 save()
                 try? fm.removeItem(at: file)
-                AppLog.i("Téléchargement", "Enregistré dans Photos, album « Player TV » : « \(d0.fileName) »")
+                AppLog.i("Téléchargement", "Enregistré dans Photos" + (album ? ", album « Player TV »" : " (hors album)") + " : « \(d0.fileName) »")
                 return
             }
             AppLog.w("Téléchargement", "Photos indisponible (autorisation refusée ou format refusé) : le fichier va dans Fichiers")

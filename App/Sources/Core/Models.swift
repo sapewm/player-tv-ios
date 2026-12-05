@@ -62,6 +62,18 @@ struct MediaItem: Identifiable, Hashable {
     var added: Int64 = 0
     var seriesId: String = ""
     var ext: String = ""     // container announced by the server (mp4, mkv, ts, m3u8…)
+    var epgId: String = ""   // Xtream epg_channel_id (programme guide); empty = no guide for this channel
+
+    /// The same item with another address (engine fallback, local file): every other field kept.
+    func with(url newURL: String, ext newExt: String) -> MediaItem {
+        var c = MediaItem(id: id, name: name, url: newURL)
+        c.logo = logo; c.categoryId = categoryId; c.categoryName = categoryName; c.kind = kind
+        c.added = added; c.seriesId = seriesId; c.ext = newExt; c.epgId = epgId
+        return c
+    }
+
+    /// Xtream stream id ("xt:123" -> "123").
+    var streamId: String { id.hasPrefix("xt:") || id.hasPrefix("mv:") || id.hasPrefix("ep:") ? String(id.dropFirst(3)) : id }
 }
 
 /// A series: its episodes come from a second call (get_series_info).
@@ -81,6 +93,15 @@ struct Episode: Identifiable, Hashable {
     let season: Int
     var ext: String = ""
     var image: String = ""
+    var num: String = ""         // episode number as the server gives it
+    var rawTitle: String = ""    // title without the « S1E2 · » prefix
+}
+
+/// One programme of the guide (get_short_epg).
+struct Programme: Hashable {
+    let title: String
+    let start: Date
+    let end: Date
 }
 
 /// A saved favourite, with enough to show and play it directly.

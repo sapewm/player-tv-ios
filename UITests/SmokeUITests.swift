@@ -34,3 +34,78 @@ final class SmokeUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Retour"].exists, "lecteur fermé")
     }
 }
+
+/// v1.3: the player gestures with real touches. Each gesture writes a « [Geste] » line in the app log, which the CI
+/// reads afterwards (simctl get_app_container) as the proof that the touch reached the right action.
+final class GestureUITests: XCTestCase {
+    override func setUp() { continueAfterFailure = true }
+
+    private func launch(_ screen: String, extra: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-PTDemoHost", "http://127.0.0.1:8099", "-PTScreen", screen, "-PTLang", "fr",
+                               "-PTAmbiance", "night", "-PTHideControls", "YES"] + extra
+        app.launch()
+        return app
+    }
+
+    private func at(_ app: XCUIApplication, _ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+        app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
+    }
+
+    /// Film (VLC, .mkv): hold right (x2), hold left (rewind), slide right side (brightness), left side (volume),
+    /// pinch, padlock.
+    func testFilmGestures() {
+        let app = launch("moviemkv")
+        let gestures = app.otherElements["player-gestures"]
+        XCTAssertTrue(gestures.waitForExistence(timeout: 40), "lecteur ouvert")
+        sleep(10)   // playing, controls hidden (-PTHideControls)
+        at(app, 0.8, 0.5).press(forDuration: 2.5)
+        sleep(1)
+        at(app, 0.2, 0.5).press(forDuration: 2.5)
+        sleep(1)
+        at(app, 0.8, 0.7).press(forDuration: 0.05, thenDragTo: at(app, 0.8, 0.25))
+        sleep(1)
+        at(app, 0.2, 0.7).press(forDuration: 0.05, thenDragTo: at(app, 0.2, 0.3))
+        sleep(1)
+        gestures.pinch(withScale: 2.0, velocity: 1.5)
+        sleep(1)
+        gestures.pinch(withScale: 0.4, velocity: -1.5)
+        sleep(1)
+        // Edge: a hold that starts on the left edge does nothing (no rewind line expected for it in the log).
+        at(app, 0.005, 0.5).press(forDuration: 1.5)
+        sleep(1)
+        // Padlock: controls, lock, a touch does nothing, long press on the padlock unlocks.
+        at(app, 0.5, 0.15).tap()
+        let lock = app.buttons["lock"]
+        XCTAssertTrue(lock.waitForExistence(timeout: 5), "bouton cadenas")
+        lock.tap()
+        let unlock = app.otherElements["unlock"].exists ? app.otherElements["unlock"] : app.buttons["unlock"]
+        XCTAssertTrue(unlock.waitForExistence(timeout: 5), "écran verrouillé")
+        at(app, 0.5, 0.5).tap()
+        sleep(1)
+        XCTAssertFalse(app.buttons["Retour"].exists, "verrouillé : un toucher n'affiche pas les commandes")
+        unlock.press(forDuration: 1.5)
+        sleep(1)
+        XCTAssertFalse(unlock.exists, "appui long sur le cadenas : déverrouillé")
+    }
+
+    /// Live: slide left = next channel (banner), then « Chaîne précédente ».
+    func testLiveZapping() {
+        let app = launch("player")
+        let gestures = app.otherElements["player-gestures"]
+        XCTAssertTrue(gestures.waitForExistence(timeout: 40), "lecteur ouvert")
+        sleep(8)
+        at(app, 0.75, 0.5).press(forDuration: 0.05, thenDragTo: at(app, 0.25, 0.5))
+        XCTAssertTrue(app.staticTexts["zap-banner"].waitForExistence(timeout: 4) || app.otherElements["zap-banner"].exists,
+                      "bandeau de la chaîne suivante")
+        sleep(4)
+        at(app, 0.5, 0.15).tap()
+        let prev = app.buttons["prev-channel"]
+        XCTAssertTrue(prev.waitForExistence(timeout: 5), "bouton Chaîne précédente")
+        prev.tap()
+        sleep(3)
+        // A hold on a live channel: no x2.
+        at(app, 0.8, 0.5).press(forDuration: 1.5)
+        sleep(1)
+    }
+}

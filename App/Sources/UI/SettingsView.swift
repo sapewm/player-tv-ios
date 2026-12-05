@@ -8,10 +8,12 @@ struct SettingsView: View {
     @State private var editing: SourceConfig?
     @State private var removeAsk: Int?
     @State private var clearAsk: CatalogSection?
+    @State private var showCategories = false
 
     var body: some View {
         let s = model.s
         NavigationStack {
+            ScrollViewReader { proxy in
             Form {
                 serversSection
                 if model.activeSource?.type == .xtream { accountSection }
@@ -27,6 +29,16 @@ struct SettingsView: View {
                     }
                 }
                 playbackSection
+                subtitlesSection.id("subtitles")
+                DownloadSettingsSection().listRowBackground(p.surface).id("downloads")
+                Section {
+                    NavigationLink { CategoriesSettingsView() } label: {
+                        Label(model.t.categoriesSettings, systemImage: "eye.slash")
+                    }
+                    .accessibilityIdentifier("categories-settings")
+                }
+                .listRowBackground(p.surface)
+                .id("categories")
                 Section {
                     Picker(s.language, selection: $model.lang) {
                         Text("Français").tag("fr")
@@ -41,7 +53,7 @@ struct SettingsView: View {
                     }
                 }
                 .listRowBackground(p.surface)
-                Section(footer: Text(s.logHint)) {
+                Section(footer: Text(model.t.logHint)) {
                     NavigationLink(s.logTitle) { LogView() }
                     let files = AppLog.shareables()
                     if !files.isEmpty {
@@ -49,6 +61,7 @@ struct SettingsView: View {
                     }
                 }
                 .listRowBackground(p.surface)
+                .id("log")
                 Section(s.about) {
                     HStack(spacing: 14) {
                         Image(p.isDark ? "LogoDark" : "LogoLight").resizable().scaledToFit().frame(width: 54, height: 54)
@@ -58,7 +71,16 @@ struct SettingsView: View {
                 }
                 .listRowBackground(p.surface)
             }
+            .onAppear {
+                // Screenshots: scroll to the section shown (-PTSettingsAnchor downloads / subtitles / categories / log).
+                if let a = UserDefaults.standard.string(forKey: "PTSettingsAnchor") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { proxy.scrollTo(a, anchor: .top) }
+                }
+            }
+            }
             .navigationTitle(s.settings)
+            .navigationDestination(isPresented: $showCategories) { CategoriesSettingsView() }
+            .onAppear { if model.demoScreen == "categories" && !showCategories { showCategories = true } }
             .screenBackground(p)
             .sheet(isPresented: $adding) { OnboardingView(first: false).environmentObject(model) }
             .sheet(item: $editing) { cfg in OnboardingView(first: false, editing: cfg).environmentObject(model) }
@@ -169,6 +191,31 @@ struct SettingsView: View {
         .listRowBackground(p.surface)
     }
 
+    /// Size and background of the subtitles (AVPlayer and VLC); the delay is in the player (VLC).
+    private var subtitlesSection: some View {
+        let t = model.t
+        return Section {
+            Picker(t.subsSize, selection: $model.subsSize) {
+                Text(t.subsSmall).tag(0)
+                Text(t.subsNormal).tag(1)
+                Text(t.subsLarge).tag(2)
+                Text(t.subsXLarge).tag(3)
+            }
+            .accessibilityIdentifier("subs-size")
+            Picker(t.subsBackground, selection: $model.subsBg) {
+                Text(t.subsBgNone).tag(0)
+                Text(t.subsBgShadow).tag(1)
+                Text(t.subsBgOpaque).tag(2)
+            }
+            .accessibilityIdentifier("subs-bg")
+        } header: {
+            Text(t.subsStyle)
+        } footer: {
+            Text(t.subsStyleHint)
+        }
+        .listRowBackground(p.surface)
+    }
+
     private func sortPicker(_ title: String, _ i: Int) -> some View {
         let s = model.s
         return Picker(title, selection: Binding(get: { model.sortModes[i] }, set: { model.sortModes[i] = $0 })) {
@@ -199,7 +246,7 @@ struct SettingsView: View {
     }
 }
 
-/// The last log lines (already free of addresses and credentials), newest at the bottom.
+/// The last log lines, newest at the bottom (they contain the server, the user name and the password: v1.3).
 struct LogView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var p

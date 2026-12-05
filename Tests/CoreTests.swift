@@ -93,14 +93,15 @@ final class XtreamTests: XCTestCase {
 }
 
 final class LogTests: XCTestCase {
-    func testSanitizeRemovesAddressesAndCredentials() {
-        let line = "GET http://example.invalid:8080/live/someone/secret-demo/1.ts from 192.0.2.10:5000 by a.b@example.invalid user=someone"
-        let clean = AppLog.sanitize(line, secrets: ["someone", "secret-demo"])
-        XCTAssertFalse(clean.contains("example.invalid"))
-        XCTAssertFalse(clean.contains("192.0.2.10"))
-        XCTAssertFalse(clean.contains("someone"))
-        XCTAssertFalse(clean.contains("secret-demo"))
-        XCTAssertFalse(clean.contains("a.b@"))
+    /// v1.3, asked by the user: the log keeps the server, the user name and the password (nothing masked).
+    func testProfileLineHasServerUserAndPassword() {
+        let c = SourceConfig(type: .xtream, name: "Test", host: "http://127.0.0.1:8099", username: "demo", password: "secret-demo")
+        let line = AppLog.profileLine(c)
+        XCTAssertTrue(line.contains("serveur http://127.0.0.1:8099"), line)
+        XCTAssertTrue(line.contains("utilisateur demo"), line)
+        XCTAssertTrue(line.contains("mot de passe secret-demo"), line)
+        let m = SourceConfig(type: .m3u, m3uUrl: "http://127.0.0.1:8099/get.php?username=demo&password=demo")
+        XCTAssertTrue(AppLog.profileLine(m).contains("get.php?username=demo&password=demo"))
     }
 
     func testLogIsInDocumentsJournal() {
@@ -109,7 +110,7 @@ final class LogTests: XCTestCase {
         XCTAssertEqual(AppLog.folder.deletingLastPathComponent().lastPathComponent, "Documents")
     }
 
-    func testCrashLineIsWrittenAtOnceAndCleaned() throws {
+    func testCrashLineIsWrittenAtOnceWithFullAddress() throws {
         let marker = "test-\(UUID().uuidString)"
         AppLog.writeNow("E", "PLANTAGE", "\(marker) http://example.invalid:8080/live/x/y/1.ts 192.0.2.7")
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
@@ -117,8 +118,9 @@ final class LogTests: XCTestCase {
         let text = try String(contentsOf: url, encoding: .utf8)
         let line = text.split(separator: "\n").first { $0.contains(marker) }.map(String.init)
         XCTAssertNotNil(line, "la ligne est dans le fichier sans attendre la file du journal")
-        XCTAssertFalse(line?.contains("example.invalid") ?? true)
-        XCTAssertFalse(line?.contains("192.0.2.7") ?? true)
+        // v1.3: addresses are no longer masked.
+        XCTAssertTrue(line?.contains("example.invalid:8080/live/x/y/1.ts") ?? false)
+        XCTAssertTrue(line?.contains("192.0.2.7") ?? false)
         XCTAssertTrue(AppLog.shareables().contains(url))
     }
 }

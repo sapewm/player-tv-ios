@@ -28,6 +28,15 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         return true
     }
 
+    /// iOS wakes the app when a background (unlimited-speed) download ends while the app was closed.
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
+                     completionHandler: @escaping () -> Void) {
+        AppLog.i("Téléchargement", "iOS réveille l'appli : fin d'un téléchargement en arrière-plan")
+        MainActor.assumeIsolated {
+            DownloadManager.shared.backgroundCompletion = completionHandler
+        }
+    }
+
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
         Self.orientationLock
     }
@@ -55,6 +64,9 @@ struct RootView: View {
             } else {
                 MainTabs()
             }
+            if !model.profiles.isEmpty && model.nowPlaying == nil {
+                VStack { DownloadBanner(); Spacer() }.allowsHitTesting(false)
+            }
             if let n = model.notice {
                 Text(n).font(.subheadline.weight(.semibold)).foregroundColor(.white)
                     .padding(.horizontal, 18).padding(.vertical, 12)
@@ -71,6 +83,7 @@ struct RootView: View {
         .preferredColorScheme(palette.isDark ? .dark : .light)
         .tint(palette.primary)
         .onReceive(clock) { _ in if model.ambiance == .auto { minute += 1 } }
+        .modifier(DownloadAskModifier())
         .fullScreenCover(item: $model.nowPlaying) { req in
             PlayerScreen(request: req, model: model).environmentObject(model)
         }
@@ -79,6 +92,10 @@ struct RootView: View {
 
 struct MainTabs: View {
     @EnvironmentObject private var model: AppModel
+    @ObservedObject private var dm = DownloadManager.shared
+
+    /// Favoris tab: downloads in progress, and series with new episodes.
+    private var favBadge: Int { dm.items.filter(\.isActive).count + model.newSeries.count }
 
     var body: some View {
         let s = model.s
@@ -91,6 +108,7 @@ struct MainTabs: View {
                 .tabItem { Label(s.series, systemImage: "rectangle.stack") }.tag(2)
             FavoritesView()
                 .tabItem { Label(s.favorites, systemImage: "star") }.tag(3)
+                .badge(favBadge)
             SettingsView()
                 .tabItem { Label(s.settings, systemImage: "gearshape") }.tag(4)
         }

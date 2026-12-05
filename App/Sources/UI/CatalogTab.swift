@@ -11,7 +11,8 @@ struct CatalogTab: View {
     let section: CatalogSection
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var p
-    @State private var selection: CategorySel? = .all
+    // Screenshots: -PTDemoCategory 12 opens that category (e.g. a locked one).
+    @State private var selection: CategorySel? = UserDefaults.standard.string(forKey: "PTDemoCategory").map { CategorySel.category($0) } ?? CategorySel.all
     @State private var columns: NavigationSplitViewVisibility = .all
 
     var body: some View {
@@ -74,7 +75,9 @@ struct CategoryList: View {
                     }
                     .listRowBackground(p.surface)
                 }
-                ForEach(filtered) { c in row(.category(c.id), c.name, nil) }
+                ForEach(filtered.filter { model.catMode(section, $0.id) != 1 }) { c in
+                    row(.category(c.id), c.name, model.catMode(section, c.id) == 2 ? (model.categoriesUnlocked ? "lock.open" : "lock.fill") : nil)
+                }
             }
         }
         .listStyle(.sidebar)
@@ -108,13 +111,18 @@ struct ItemsScreen: View {
     @State private var demoDone = false
 
     private struct Key: Hashable {
-        let loaded: Date, sel: CategorySel, query: String, sort: Int, favs: Int, recents: Int64
+        let loaded: Date, sel: CategorySel, query: String, sort: Int, favs: Int, recents: Int64, excluded: Set<String>
+    }
+
+    private var lockedHere: Bool {
+        if case .category(let id) = selection { return model.isLocked(section, id) }
+        return false
     }
 
     var body: some View {
         let s = model.s
         NavigationStack(path: $path) {
-            content
+            SwiftUI.Group { if lockedHere { LockedCategoryView() } else { content } }
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .searchable(text: $query, prompt: String(format: s.searchIn, title))
@@ -122,13 +130,15 @@ struct ItemsScreen: View {
                 .screenBackground(p)
         }
         .task(id: Key(loaded: catalog.loadedAt, sel: selection, query: query, sort: model.sortModes[section.rawValue],
-                      favs: model.favorites.count, recents: model.history.first?.last ?? 0)) {
+                      favs: model.favorites.count, recents: model.history.first?.last ?? 0,
+                      excluded: model.excludedCategories(section))) {
             let recentIds = model.history.map(\.id)
             let favs = model.favIds
             let sort = model.sortModes[section.rawValue]
             let cat = catalog, sel = selection, q = query
+            let excluded = model.excludedCategories(section)
             let result = await Task.detached(priority: .userInitiated) {
-                ItemsScreen.filter(cat, sel: sel, query: q, sort: sort, recent: recentIds, favs: favs)
+                ItemsScreen.filter(cat, sel: sel, query: q, sort: sort, recent: recentIds, favs: favs, excluded: excluded)
             }.value
             guard !Task.isCancelled else { return }   // a newer search already replaced this one
             items = result
@@ -176,14 +186,21 @@ struct ItemsScreen: View {
     private func runDemo() {
         guard !demoDone, let screen = model.demoScreen else { return }
         demoDone = true
-        if screen == "movie", section == .movies, let first = items.first { path = [first] }
-        if screen == "player", section == .live, let first = items.first { model.play(first) }
+        let wanted = UserDefaults.standard.string(forKey: "PTDemoItem")
+        if screen == "movie", section == .movies, let first = items.first(where: { $0.id == wanted }) ?? items.first {
+            path = [first]
+            // Screenshot of the confirmation (size, time at the chosen speed, room).
+            if UserDefaults.standard.string(forKey: "PTDemoDownload") == "ask" {
+                DownloadManager.shared.request([DownloadManager.entry(movie: first)])
+            }
+        }
+        if screen == "player", section == .live, let first = items.first { model.play(first, queue: items) }
         // A Matroska film: played by VLC (AVPlayer can't), to check that path in the screenshots and the log.
         if screen == "moviemkv", section == .movies, let mkv = items.first(where: { $0.ext == "mkv" }) { model.play(mkv) }
     }
 
     nonisolated static func filter(_ cat: Catalog, sel: CategorySel, query: String, sort: Int,
-                                   recent: [String], favs: Set<String>) -> [MediaItem] {
+                                   recent: [String], favs: Set<String>, excluded: Set<String> = []) -> [MediaItem] {
         var base: [MediaItem]
         switch sel {
         case .all:
@@ -206,6 +223,10 @@ struct ItemsScreen: View {
                 base = base.filter { Fold.fold($0.name).contains(q) }
             }
         }
+        // Hidden categories, and locked ones before the PIN, stay out of « Toutes », the search, the recents…
+        var inCategory = false
+        if case .category = sel { inCategory = true }
+        if !excluded.isEmpty && !inCategory { base = base.filter { !excluded.contains($0.categoryId) } }
         switch sort {
         case 1: base.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         case 2: base.sort { $0.name.localizedStandardCompare($1.name) == .orderedDescending }
@@ -220,6 +241,7 @@ struct ChannelRow: View {
     let item: MediaItem
     var queue: [MediaItem] = []
     @EnvironmentObject private var model: AppModel
+    @ObservedObject private var epg = EPGStore.shared
     @Environment(\.palette) private var p
 
     var body: some View {
@@ -231,7 +253,11 @@ struct ChannelRow: View {
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.name).font(.body.weight(.medium)).foregroundColor(p.onSurface).lineLimit(2)
-                    if !item.categoryName.isEmpty {
+                    if let now = epg.nowNext(item.id).now {
+                        Text(model.t.epgNow(now.title, EPGStore.clock(now.start), EPGStore.clock(now.end)))
+                            .font(.caption).foregroundColor(p.primary).lineLimit(1)
+                            .accessibilityIdentifier("row-epg")
+                    } else if !item.categoryName.isEmpty {
                         Text(item.categoryName).font(.caption).foregroundColor(p.onSurfaceVariant).lineLimit(1)
                     }
                 }
@@ -244,6 +270,8 @@ struct ChannelRow: View {
         }
         .buttonStyle(.plain)
         .listRowBackground(p.surface)
+        .onAppear { EPGStore.shared.appeared(item) }
+        .onDisappear { EPGStore.shared.disappeared(item) }
         .contextMenu { FavMenuButton(fav: model.fav(of: item)) }
         .swipeActions(edge: .trailing) {
             Button { model.toggleFav(model.fav(of: item)) } label: {
@@ -339,10 +367,19 @@ struct MovieDetailView: View {
                         .buttonStyle(.borderedProminent).controlSize(.large)
                     }
                     FavToggleButton(fav: model.fav(of: item))
+                    if item.kind == .movie {
+                        DownloadButton(id: item.id, make: { [DownloadManager.entry(movie: item)] })
+                    }
                 }
                 .frame(maxWidth: 520)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(s.info).font(.headline).foregroundColor(p.onSurface)
+                    HStack {
+                        Text(s.info).font(.headline).foregroundColor(p.onSurface)
+                        Spacer()
+                        if loadedPlot, model.trailer(for: item.id) != nil {
+                            TrailerButton { model.openTrailer(item.id, name: item.name) }
+                        }
+                    }
                     if let plot {
                         Text(plot).font(.body).foregroundColor(p.onSurface)
                     } else {
@@ -373,5 +410,23 @@ struct FavToggleButton: View {
             Label(isFav ? model.s.removeFav : model.s.addFav, systemImage: isFav ? "star.fill" : "star").frame(maxWidth: .infinity)
         }
         .buttonStyle(.bordered).controlSize(.large)
+    }
+}
+
+/// « ▶ Bande-annonce »: offered next to the description when the server gives a youtube_trailer; opens YouTube.
+struct TrailerButton: View {
+    let action: () -> Void
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.palette) private var p
+
+    var body: some View {
+        Button(action: action) {
+            Label(model.t.trailer, systemImage: "play.rectangle.fill").font(.subheadline.bold())
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(Capsule().fill(p.surfaceVariant))
+                .foregroundColor(p.onSurface)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("trailer")
     }
 }

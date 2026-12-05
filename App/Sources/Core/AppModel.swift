@@ -38,9 +38,25 @@ final class AppModel: ObservableObject {
     @Published private(set) var progress: [String: PlaybackProgress] = [:]
     @Published var sortModes: [Int] { didSet { Prefs.set("sortModes", sortModes) } }
     @Published var endingSec: Int { didSet { Prefs.setInt("endingSec", endingSec) } }
-    @Published var audioLang: String { didSet { Prefs.setString("audioLang", audioLang) } }
+    @Published var audioLang: String { didSet { Prefs.setString("audioLang", audioLang); DownloadManager.shared.audioLang = audioLang } }
     @Published var subsLang: String { didSet { Prefs.setString("subsLang", subsLang) } }
     @Published var speed: Double { didSet { Prefs.setDouble("speed", speed) } }
+    /// Subtitles look (Réglages): size 0 small … 3 very large, background 0 none, 1 shadow, 2 opaque.
+    @Published var subsSize: Int { didSet { Prefs.setInt("subsSize", subsSize); AppLog.i("Réglages", "Taille des sous-titres : \(subsSize)") } }
+    @Published var subsBg: Int { didSet { Prefs.setInt("subsBg", subsBg); AppLog.i("Réglages", "Fond des sous-titres : \(subsBg)") } }
+    /// Picture format of the player, kept from one video to the next.
+    @Published var aspectMode: String { didSet { Prefs.setString("aspectMode", aspectMode) } }
+    /// Categories hidden (1) or locked (2), per profile: "<section>:<category id>".
+    @Published private(set) var catModes: [String: Int] = [:]
+    /// Locked categories opened with the PIN until the app goes to the background.
+    @Published private(set) var categoriesUnlocked = false
+    @Published private(set) var hasPin: Bool
+    /// Favourite series with new episodes since they were last opened.
+    @Published private(set) var newSeries: Set<String> = []
+    /// Live: the channel watched before the current one (« Chaîne précédente »).
+    @Published private(set) var previousLive: MediaItem?
+    private var currentLive: MediaItem?
+    private var trailers: [String: String] = [:]
     @Published var notice: String?
     @Published private(set) var account: AccountInfo?
     @Published var nowPlaying: PlayRequest?
@@ -71,6 +87,10 @@ final class AppModel: ObservableObject {
         audioLang = Prefs.string("audioLang")
         subsLang = Prefs.string("subsLang")
         speed = Prefs.double("speed", 1)
+        subsSize = Prefs.int("subsSize", 1)
+        subsBg = Prefs.int("subsBg", 1)
+        aspectMode = Prefs.string("aspectMode", "fit")
+        hasPin = !Prefs.string("pinHash").isEmpty
         demoScreen = args.string(forKey: "PTScreen")
 
         profiles = ProfileVault.load()
@@ -116,14 +136,61 @@ final class AppModel: ObservableObject {
         switch demoScreen {
         case "movies", "movie", "search", "moviemkv": selectedTab = 1
         case "series", "seriesdetail", "seriesplayer": selectedTab = 2
-        case "favorites": selectedTab = 3
-        case "settings": selectedTab = 4
+        case "favorites", "downloads", "downloadplay": selectedTab = 3
+        case "settings", "categories": selectedTab = 4
         default: selectedTab = 0
         }
 
+        if let pin = args.string(forKey: "PTSeedPin"), pin.count == 4 { Prefs.setString("pinHash", Self.pinHash(pin)); hasPin = true }
+
         RunMonitor.install()   // logs the start (version, iOS, model); does nothing if the AppDelegate already did it
-        updateLogSecrets()
-        if activeSource != nil { AppLog.i("Profil", "Profil actif : \(activeSource!.type == .xtream ? "Xtream" : "M3U")") }
+        loadProfileState()
+        if let lock = args.string(forKey: "PTSeedLock") {
+            // "0:1,1:12": categories locked for the screenshots (section:category id).
+            for pair in lock.split(separator: ",") { catModes[String(pair)] = 2 }
+            Prefs.set("catModes-\(activeSource?.cacheKey ?? "")", catModes)
+        }
+        DownloadManager.shared.audioLang = audioLang
+        logActiveProfile()
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                guard let m = AppModel.current, m.categoriesUnlocked else { return }
+                m.categoriesUnlocked = false
+                AppLog.i("Catégories", "Appli en arrière-plan : catégories verrouillées à nouveau")
+            }
+        }
+        AppModel.current = self
+    }
+
+    private var demoDownloadDone = false
+
+    /// Screenshot runs: -PTDemoDownload go:5001,5002 downloads those films (confirmation accepted).
+    private func runDemoDownload(_ c: Catalog) {
+        guard !demoDownloadDone, let arg = UserDefaults.standard.string(forKey: "PTDemoDownload"), arg.hasPrefix("go:") else { return }
+        demoDownloadDone = true
+        let ids = arg.dropFirst(3).split(separator: ",").map { "mv:\($0)" }
+        let entries = ids.compactMap { id in c.items.first { $0.id == id } }.map(DownloadManager.entry(movie:))
+        AppLog.i("Téléchargement", "Démo des captures : \(entries.count) film(s) demandés")
+        DownloadManager.shared.autoConfirm = true
+        DownloadManager.shared.request(entries)
+    }
+
+    /// The model of the running app (for notification handlers).
+    static weak var current: AppModel?
+
+    var t: Tx { Tx(lang: lang) }
+
+    /// « Profil actif : Xtream — serveur …, utilisateur …, mot de passe … » (v1.3, asked by the user).
+    private func logActiveProfile() {
+        if let src = activeSource { AppLog.i("Profil", AppLog.profileLine(src)) }
+    }
+
+    /// Per-profile state: hidden / locked categories, series seen (new-episode badge), guide source.
+    private func loadProfileState() {
+        let key = activeSource?.cacheKey ?? ""
+        catModes = Prefs.get("catModes-\(key)", [String: Int].self) ?? [:]
+        newSeries = Set(Prefs.get("seriesNew-\(key)", [String].self) ?? [])
+        EPGStore.shared.reset(activeSource)
     }
 
     // MARK: profiles
@@ -140,6 +207,7 @@ final class AppModel: ObservableObject {
         Prefs.setInt("activeProfile", activeIndex)
         AppLog.i("Profil", "Profil ajouté ou mis à jour (\(cfg.type == .xtream ? "Xtream" : "M3U"))")
         profileChanged()
+        logActiveProfile()
     }
 
     func setActive(_ i: Int) {
@@ -148,6 +216,7 @@ final class AppModel: ObservableObject {
         Prefs.setInt("activeProfile", i)
         AppLog.i("Profil", "Changement de profil")
         profileChanged()
+        logActiveProfile()
     }
 
     func removeProfile(_ i: Int) {
@@ -165,17 +234,9 @@ final class AppModel: ObservableObject {
         for t in tasks.values { t.cancel() }
         tasks = [:]
         live = .idle; movies = .idle; series = .idle; account = nil
-        seriesInfoCache = [:]; plotCache = [:]
-        updateLogSecrets()
-    }
-
-    private func updateLogSecrets() {
-        var words: [String] = []
-        for p in profiles {
-            words += [SourceConfig.hostLabel(p.host), p.username, p.password, SourceConfig.hostLabel(p.m3uUrl)]
-            if let h = URL(string: p.base)?.host { words.append(h) }
-        }
-        AppLog.shared.setSecrets(words)
+        seriesInfoCache = [:]; plotCache = [:]; trailers = [:]
+        previousLive = nil; currentLive = nil
+        loadProfileState()
     }
 
     /// Checks a new profile before saving it: Xtream credentials accepted, or a playlist with entries.
@@ -208,7 +269,8 @@ final class AppModel: ObservableObject {
         case .movies: if case .idle = movies { idle = true } else { idle = false }
         case .series: if case .idle = series { idle = true } else { idle = false }
         }
-        if idle && tasks[sec] == nil { load(sec, force: false) }
+        // -PTForceRefresh (screenshots): the first load goes to the server even with a fresh disk copy.
+        if idle && tasks[sec] == nil { load(sec, force: UserDefaults.standard.bool(forKey: "PTForceRefresh")) }
     }
 
     func load(_ sec: CatalogSection, force: Bool) {
@@ -241,10 +303,12 @@ final class AppModel: ObservableObject {
                 if let c = await Task.detached(priority: .userInitiated, operation: { Self.cachedSeries(src) }).value {
                     series = .ready(c); hadCache = true
                     AppLog.i("Listes", "séries : \(c.series.count) éléments lus depuis la copie locale en \(ms(since: start)) ms")
+                    checkNewEpisodes(c)
                     if Date().timeIntervalSince(c.loadedAt) < CatalogCache.maxAge { return }
                 }
             } else if let c = await Task.detached(priority: .userInitiated, operation: { Self.cachedCatalog(sec, src) }).value {
                 setCatalog(sec, .ready(c)); hadCache = true
+                if sec == .movies { runDemoDownload(c) }
                 AppLog.i("Listes", "\(name(sec)) : \(c.items.count) éléments lus depuis la copie locale en \(ms(since: start)) ms")
                 if Date().timeIntervalSince(c.loadedAt) < CatalogCache.maxAge { return }
             }
@@ -261,11 +325,13 @@ final class AppModel: ObservableObject {
                 if Task.isCancelled { return }
                 series = .ready(c)
                 AppLog.i("Listes", "séries : \(c.series.count) éléments téléchargés en \(ms(since: netStart)) ms")
+                checkNewEpisodes(c)
             } else {
                 let c = try await Self.fetchCatalog(sec, src, progress: progress)
                 if Task.isCancelled { return }
                 setCatalog(sec, .ready(c))
                 AppLog.i("Listes", "\(name(sec)) : \(c.items.count) éléments téléchargés en \(ms(since: netStart)) ms")
+                if sec == .movies { runDemoDownload(c) }
             }
         } catch {
             if Task.isCancelled { return }
@@ -364,7 +430,8 @@ final class AppModel: ObservableObject {
         do {
             let data = try await Net.data(url)
             let info = await Task.detached { Xtream.seriesInfo(src, data) }.value
-            AppLog.i("Séries", "Série \(series.id) : \(info.episodes.count) épisodes")
+            if let tr = Xtream.seriesTrailer(data) { trailers["sr:\(series.id)"] = tr }
+            AppLog.i("Séries", "Série \(series.id) : \(info.episodes.count) épisodes" + (trailers["sr:\(series.id)"] != nil ? ", bande-annonce disponible" : ""))
             if !info.episodes.isEmpty { seriesInfoCache[series.id] = info }
             return info
         } catch {
@@ -378,9 +445,24 @@ final class AppModel: ObservableObject {
         guard let src = activeSource, src.type == .xtream, item.id.hasPrefix("mv:") else { return nil }
         let vid = String(item.id.dropFirst(3))
         guard let url = Xtream.api(src, "get_vod_info", [URLQueryItem(name: "vod_id", value: vid)]),
-              let data = try? await Net.data(url), let plot = Xtream.vodPlot(data) else { return nil }
+              let data = try? await Net.data(url) else { return nil }
+        let info = Xtream.vodInfo(data)
+        if let tr = info.trailer { trailers[item.id] = tr; AppLog.i("Films", "« \(item.name) » : bande-annonce disponible") }
+        guard let plot = info.plot else { return nil }
         plotCache[item.id] = plot
         return plot
+    }
+
+    /// youtube_trailer of a film ("mv:…") or a series ("sr:…"), once its details were read.
+    func trailer(for id: String) -> String? { trailers[id] }
+
+    /// Opens the trailer on YouTube (the app if installed, else the browser). Never uses the IPTV connection.
+    func openTrailer(_ id: String, name: String) {
+        guard let value = trailers[id], let url = Xtream.trailerURL(value) else { return }
+        AppLog.i("Bande-annonce", "« \(name) » : ouverture de \(url.absoluteString)")
+        UIApplication.shared.open(url, options: [:]) { ok in
+            if !ok { AppLog.w("Bande-annonce", "YouTube n'a pas pu être ouvert") }
+        }
     }
 
     func loadAccount() async {
@@ -400,8 +482,111 @@ final class AppModel: ObservableObject {
     // MARK: playback
 
     func play(_ item: MediaItem, queue: [MediaItem] = []) {
-        recordOpen(item)
-        nowPlaying = PlayRequest(item: item, queue: queue)
+        let dm = DownloadManager.shared
+        // A downloaded film or episode plays from the phone (no connection used); the next episode too if downloaded.
+        func local(_ m: MediaItem) -> MediaItem {
+            guard m.kind != .live, !m.url.hasPrefix(DownloadManager.scheme), let d = dm.item(m.id), d.state == .done else { return m }
+            return m.with(url: DownloadManager.scheme + m.id, ext: d.ext)
+        }
+        let it = local(item)
+        if it.url != item.url { AppLog.i("Lecteur", "« \(item.name) » est téléchargé : lecture du fichier sur l'appareil") }
+        recordOpen(it)
+        nowPlaying = PlayRequest(item: it, queue: queue.map(local))
+    }
+
+    /// Live channel opened (full screen or zapping): remembers the previous one for « Chaîne précédente ».
+    func liveOpened(_ item: MediaItem) {
+        guard item.kind == .live else { return }
+        if let c = currentLive, c.id != item.id { previousLive = c }
+        currentLive = item
+    }
+
+    // MARK: hidden and locked categories (v1.3)
+
+    func catKey(_ sec: CatalogSection, _ id: String) -> String { "\(sec.rawValue):\(id)" }
+    func catMode(_ sec: CatalogSection, _ id: String) -> Int { catModes[catKey(sec, id)] ?? 0 }
+
+    func setCatMode(_ sec: CatalogSection, _ id: String, _ mode: Int, name: String) {
+        let k = catKey(sec, id)
+        if mode == 0 { catModes[k] = nil } else { catModes[k] = mode }
+        Prefs.set("catModes-\(activeSource?.cacheKey ?? "")", catModes)
+        AppLog.i("Catégories", "« \(name) » (\(self.name(sec))) : \(["visible", "masquée", "verrouillée"][min(max(mode, 0), 2)])")
+    }
+
+    /// Categories whose items are kept out of « Toutes », the search, « Récemment ajoutés »… (hidden, or locked
+    /// and not opened with the PIN).
+    func excludedCategories(_ sec: CatalogSection) -> Set<String> {
+        let prefix = "\(sec.rawValue):"
+        var out = Set<String>()
+        for (k, m) in catModes where k.hasPrefix(prefix) && (m == 1 || (m == 2 && !categoriesUnlocked)) {
+            out.insert(String(k.dropFirst(prefix.count)))
+        }
+        return out
+    }
+
+    func isLocked(_ sec: CatalogSection, _ id: String) -> Bool { catMode(sec, id) == 2 && !categoriesUnlocked }
+
+    nonisolated static func isAdult(_ name: String) -> Bool {
+        let f = Fold.fold(name)
+        return f.contains("xxx") || f.contains("adult") || f.contains("+18") || f.contains("18+") || f.contains("porn")
+    }
+
+    nonisolated static func pinHash(_ pin: String) -> String { StableHash.hex("player-tv-pin|" + pin) }
+
+    func checkPin(_ pin: String) -> Bool { Self.pinHash(pin) == Prefs.string("pinHash") }
+
+    func setPin(_ pin: String) {
+        Prefs.setString("pinHash", Self.pinHash(pin))
+        hasPin = true
+        AppLog.i("Catégories", "Code PIN enregistré")
+    }
+
+    /// Right PIN: every locked category opens until the app goes to the background.
+    func unlockCategories(_ pin: String) -> Bool {
+        guard checkPin(pin) else { AppLog.w("Catégories", "Code PIN incorrect"); return false }
+        categoriesUnlocked = true
+        AppLog.i("Catégories", "Catégories verrouillées ouvertes avec le code PIN")
+        return true
+    }
+
+    // MARK: new episodes of favourite series (v1.3)
+
+    /// Compares each favourite series' last_modified with the value kept: « Nouveau » when it changed.
+    private func checkNewEpisodes(_ c: SeriesCatalog) {
+        let key = activeSource?.cacheKey ?? ""
+        var seen = Prefs.get("seriesSeen-\(key)", [String: Int64].self) ?? [:]
+        var fresh = newSeries
+        let byId = Dictionary(c.series.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        for f in favorites where f.kind == .series {
+            guard let sr = byId[f.seriesId] else { continue }
+            if let old = seen[sr.id] {
+                if sr.added > old && !fresh.contains(sr.id) {
+                    fresh.insert(sr.id)
+                    AppLog.i("Séries", "Nouveaux épisodes : « \(sr.name) » (modifiée le \(Date(timeIntervalSince1970: TimeInterval(sr.added))))")
+                }
+            } else {
+                seen[sr.id] = sr.added
+            }
+        }
+        Prefs.set("seriesSeen-\(key)", seen)
+        if fresh != newSeries {
+            newSeries = fresh
+            Prefs.set("seriesNew-\(key)", Array(fresh))
+        }
+    }
+
+    /// The series was opened: the badge goes.
+    func markSeriesSeen(_ sr: Series) {
+        let key = activeSource?.cacheKey ?? ""
+        var seen = Prefs.get("seriesSeen-\(key)", [String: Int64].self) ?? [:]
+        let current = findSeries(sr.id)?.added ?? sr.added
+        if current > 0 { seen[sr.id] = current }
+        Prefs.set("seriesSeen-\(key)", seen)
+        if newSeries.contains(sr.id) {
+            newSeries.remove(sr.id)
+            Prefs.set("seriesNew-\(key)", Array(newSeries))
+            AppLog.i("Séries", "Badge « Nouveau » retiré : « \(sr.name) » ouverte")
+        }
     }
 
     /// History of what was opened (also called by the player for ⏮ / ⏭ and the next episode).
@@ -481,6 +666,7 @@ final class AppModel: ObservableObject {
             AppLog.i("Favoris", "Favori retiré : « \(f.name) »")
         } else {
             favorites.insert(f, at: 0)
+            if f.kind == .series, let sr = findSeries(f.seriesId) { markSeriesSeen(sr) }
             show(String(format: s.favAdded, f.name))
             AppLog.i("Favoris", "Favori ajouté : « \(f.name) »")
         }

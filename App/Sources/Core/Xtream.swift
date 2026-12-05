@@ -139,7 +139,8 @@ enum Xtream {
             items.append(MediaItem(id: "xt:\(sid)", name: str(o["name"]),
                                    url: streamURL(c, kind: "live", id: sid, ext: c.xtreamExt),
                                    logo: str(o["stream_icon"]), categoryId: cid, categoryName: byId[cid]?.name ?? "",
-                                   kind: .live, added: Int64(str(o["added"])) ?? 0, ext: c.xtreamExt))
+                                   kind: .live, added: Int64(str(o["added"])) ?? 0, ext: c.xtreamExt,
+                                   epgId: str(o["epg_channel_id"]).trimmingCharacters(in: .whitespaces)))
         }
         return Catalog(categories: used(cats, ids: Set(items.map(\.categoryId))), items: items, loadedAt: loadedAt)
     }
@@ -186,6 +187,16 @@ enum Xtream {
 
     /// Episodes of one series (flattened over seasons, natural order) and its synopsis.
     static func seriesInfo(_ c: SourceConfig, _ data: Data) -> (episodes: [Episode], plot: String?) {
+        let full = seriesDetails(c, data)
+        return (full.episodes, full.plot)
+    }
+
+    static func seriesTrailer(_ data: Data) -> String? {
+        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
+        return trailer(root["info"] as? [String: Any])
+    }
+
+    static func seriesDetails(_ c: SourceConfig, _ data: Data) -> (episodes: [Episode], plot: String?) {
         guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return ([], nil) }
         let info = root["info"] as? [String: Any]
         var plot = str(info?["plot"])
@@ -210,7 +221,7 @@ enum Xtream {
                 let epInfo = o["info"] as? [String: Any]
                 out.append(Episode(id: id, title: num.isEmpty ? title : "S\(season)E\(num) · \(title)",
                                    url: streamURL(c, kind: "series", id: id, ext: ext), season: season, ext: ext,
-                                   image: str(epInfo?["movie_image"])))
+                                   image: str(epInfo?["movie_image"]), num: num, rawTitle: title))
             }
         }
         out.sort { a, b in a.season != b.season ? a.season < b.season : NaturalOrder.compare(a.title, b.title) }
@@ -218,14 +229,72 @@ enum Xtream {
         return (out, p.isEmpty ? nil : p)
     }
 
-    static func vodPlot(_ data: Data) -> String? {
+    static func vodPlot(_ data: Data) -> String? { vodInfo(data).plot }
+
+    /// Synopsis and YouTube trailer of a film (get_vod_info).
+    static func vodInfo(_ data: Data) -> (plot: String?, trailer: String?) {
         guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-              let info = root["info"] as? [String: Any] else { return nil }
+              let info = root["info"] as? [String: Any] else { return (nil, nil) }
         var plot = str(info["plot"])
         if plot.isEmpty { plot = str(info["description"]) }
         let p = plot.trimmingCharacters(in: .whitespacesAndNewlines)
-        return p.isEmpty ? nil : p
+        return (p.isEmpty ? nil : p, trailer(info))
     }
+
+    /// The youtube_trailer field (an id or a full address), nil when empty.
+    static func trailer(_ info: [String: Any]?) -> String? {
+        var t = str(info?["youtube_trailer"]).trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.isEmpty { t = str(info?["trailer"]).trimmingCharacters(in: .whitespacesAndNewlines) }
+        return t.isEmpty ? nil : t
+    }
+
+    /// The YouTube page of a trailer (opened in the YouTube app when installed, else in the browser).
+    static func trailerURL(_ value: String) -> URL? {
+        let v = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        if v.lowercased().hasPrefix("http"), let u = URL(string: v) { return u }
+        var id = v
+        if let r = v.range(of: "v=") { id = String(v[r.upperBound...].prefix { $0 != "&" }) }
+        guard !id.isEmpty, id.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) else { return nil }
+        var c = URLComponents()
+        c.scheme = "https"
+        c.host = "www.youtube.com"
+        c.path = "/watch"
+        c.queryItems = [URLQueryItem(name: "v", value: id)]
+        return c.url
+    }
+
+    /// get_short_epg: programmes with titles in base64 (as most panels send them), sorted by start.
+    static func shortEPG(_ data: Data) -> [Programme] {
+        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let list = root["epg_listings"] as? [Any] else { return [] }
+        var out: [Programme] = []
+        for case let o as [String: Any] in list {
+            let rawTitle = str(o["title"])
+            let title = decode64(rawTitle) ?? rawTitle
+            var start = Double(str(o["start_timestamp"])) ?? 0
+            var end = Double(str(o["stop_timestamp"])) ?? 0
+            if start <= 0 { start = epgDate(str(o["start"])) ?? 0 }
+            if end <= 0 { end = epgDate(str(o["end"])) ?? epgDate(str(o["stop"])) ?? 0 }
+            guard start > 0, end > start, !title.isEmpty else { continue }
+            out.append(Programme(title: title.trimmingCharacters(in: .whitespacesAndNewlines),
+                                 start: Date(timeIntervalSince1970: start), end: Date(timeIntervalSince1970: end)))
+        }
+        return out.sorted { $0.start < $1.start }
+    }
+
+    static func decode64(_ s: String) -> String? {
+        guard !s.isEmpty, s.count % 4 == 0, let d = Data(base64Encoded: s), let text = String(data: d, encoding: .utf8) else { return nil }
+        return text
+    }
+
+    private static let epgFormat: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return f
+    }()
+
+    static func epgDate(_ s: String) -> Double? { epgFormat.date(from: s)?.timeIntervalSince1970 }
 
     /// Account check for the connection form, and the details for « Mon compte ».
     static func account(_ data: Data) -> (ok: Bool, info: AccountInfo) {

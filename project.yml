@@ -9,8 +9,8 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     SWIFT_STRICT_CONCURRENCY: minimal
-    MARKETING_VERSION: "1.2.0"
-    CURRENT_PROJECT_VERSION: "5"
+    MARKETING_VERSION: "1.3.0"
+    CURRENT_PROJECT_VERSION: "6"
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
 targets:
@@ -71,6 +71,10 @@ targets:
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
         NSLocalNetworkUsageDescription: Player TV se connecte à ton serveur IPTV, qui peut être sur ton réseau local.
+        # v1.3: downloaded .mp4 films and episodes go to Photos (album « Player TV »); deleting them in the app
+        # deletes them from Photos too, which needs the full access.
+        NSPhotoLibraryUsageDescription: Player TV range les films et épisodes téléchargés (.mp4) dans Photos, album « Player TV », et les retire quand tu les supprimes dans l'appli.
+        NSPhotoLibraryAddUsageDescription: Player TV enregistre les films et épisodes téléchargés (.mp4) dans Photos, album « Player TV ».
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.sapewm.playertv

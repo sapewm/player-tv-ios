@@ -35,10 +35,20 @@ protocol PlaybackEngine: AnyObject {
     func applyLanguagePreferences(audio: String, subtitles: String)
     /// For the log, when the video closes: measured bitrate, stalls, lost frames (nil if the engine can't tell).
     var statsSummary: String? { get }
+    /// Natural size of the picture (zero while unknown).
+    var videoSize: CGSize { get }
+    /// "16:9", "4:3"… draws the picture with that shape in the whole view; nil = the video's own shape.
+    func setForcedAspect(_ ratio: String?)
+    /// Subtitles look from Réglages: size 0…3, background 0 none / 1 shadow / 2 opaque.
+    func applySubtitleStyle(size: Int, background: Int)
+    var supportsSubtitleDelay: Bool { get }
+    func setSubtitleDelay(_ seconds: Double)
 }
 
 extension PlaybackEngine {
     var statsSummary: String? { nil }
+    var supportsSubtitleDelay: Bool { false }
+    func setSubtitleDelay(_ seconds: Double) {}
 }
 
 enum Engines {
@@ -63,11 +73,24 @@ enum Engines {
 
     static func prefersVLC(_ ext: String) -> Bool { vlcAvailable && !nativeExtensions.contains(ext.lowercased()) }
 
-    static func make(vlc: Bool) -> PlaybackEngine {
+    static func make(vlc: Bool, subtitles: (Int, Int) = (1, 1)) -> PlaybackEngine {
         #if canImport(MobileVLCKit)
-        if vlc { return VLCEngine() }
+        if vlc { return VLCEngine(options: vlcOptions(size: subtitles.0, background: subtitles.1)) }
         #endif
         return AVEngine()
+    }
+
+    /// libVLC options for the subtitles look (freetype text renderer): relative size (the larger the number,
+    /// the smaller the text), background box, shadow.
+    static func vlcOptions(size: Int, background: Int) -> [String] {
+        let rel = [20, 16, 12, 9][min(max(size, 0), 3)]
+        var o = ["--freetype-rel-fontsize=\(rel)"]
+        switch background {
+        case 2: o += ["--freetype-background-opacity=255", "--freetype-shadow-opacity=0"]
+        case 1: o += ["--freetype-background-opacity=0", "--freetype-shadow-opacity=200"]
+        default: o += ["--freetype-background-opacity=0", "--freetype-shadow-opacity=0"]
+        }
+        return o
     }
 }
 
@@ -148,6 +171,22 @@ final class AVEngine: NSObject, PlaybackEngine {
         }
     }
 
+    var videoSize: CGSize { player.currentItem?.presentationSize ?? .zero }
+
+    func setForcedAspect(_ ratio: String?) {
+        view.playerLayer.videoGravity = ratio == nil ? .resizeAspect : .resize
+    }
+
+    func applySubtitleStyle(size: Int, background: Int) {
+        var attrs: [String: Any] = [kCMTextMarkupAttribute_RelativeFontSize as String: [75, 100, 130, 165][min(max(size, 0), 3)]]
+        switch background {
+        case 2: attrs[kCMTextMarkupAttribute_CharacterBackgroundColorARGB as String] = [1.0, 0.0, 0.0, 0.0]
+        case 1: attrs[kCMTextMarkupAttribute_CharacterEdgeStyle as String] = kCMTextMarkupCharacterEdgeStyle_DropShadow as String
+        default: attrs[kCMTextMarkupAttribute_CharacterBackgroundColorARGB as String] = [0.0, 0.0, 0.0, 0.0]
+        }
+        if let rule = AVTextStyleRule(textMarkupAttributes: attrs) { player.currentItem?.textStyleRules = [rule] }
+    }
+
     var isPlaying: Bool { player.timeControlStatus == .playing }
     var isBuffering: Bool { player.timeControlStatus == .waitingToPlayAtSpecifiedRate || player.currentItem?.status == .unknown }
     var position: Double { let t = player.currentTime().seconds; return t.isFinite ? max(t, 0) : 0 }
@@ -217,7 +256,7 @@ final class AVEngine: NSObject, PlaybackEngine {
 
 #if canImport(MobileVLCKit)
 final class VLCEngine: NSObject, PlaybackEngine {
-    let player = VLCMediaPlayer()
+    let player: VLCMediaPlayer
     private let view = UIView()
     private var languages: (String, String)?
     private var languagesApplied = false
@@ -226,11 +265,29 @@ final class VLCEngine: NSObject, PlaybackEngine {
     var videoView: UIView { view }
     var pipController: AVPictureInPictureController? { nil }
 
-    override init() {
+    init(options: [String] = []) {
+        player = options.isEmpty ? VLCMediaPlayer() : VLCMediaPlayer(options: options)
         super.init()
         view.backgroundColor = .black
         player.drawable = view
     }
+
+    var videoSize: CGSize { player.videoSize }
+
+    func setForcedAspect(_ ratio: String?) {
+        if let ratio {
+            ratio.withCString { player.videoAspectRatio = UnsafeMutablePointer(mutating: $0) }
+        } else {
+            player.videoAspectRatio = nil
+        }
+    }
+
+    /// Set when the player is created (libVLC options): nothing to do here.
+    func applySubtitleStyle(size: Int, background: Int) {}
+
+    var supportsSubtitleDelay: Bool { true }
+
+    func setSubtitleDelay(_ seconds: Double) { player.currentVideoSubTitleDelay = Int(seconds * 1_000_000) }
 
     func start(url: URL) {
         let media = VLCMedia(url: url)

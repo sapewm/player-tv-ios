@@ -1,4 +1,14 @@
-ÉTAT : TERMINÉ
+ÉTAT : EN COURS
+
+# v1.3 (5 déc. 2026) — en cours
+- Étape : lecture du SPEC v1.6 et du code faite ; plan : journal + téléchargements + gestes d'abord, puis reconnexion, zapping, guide, minuterie, catégories/PIN, badge, format, sous-titres, cadenas, bande-annonce.
+- Branche de travail : `v13` (fusion dans main à la fin, sans force).
+- Code écrit (non compilé) : journal (profil en clair), téléchargements (Downloads.swift, DownloadsUI.swift),
+  gestes (Gestures.swift), lecteur (reconnexion, zapping, guide, minuterie, format, cadenas, décalage VLC),
+  catégories + PIN, badge Nouveau, bande-annonce, Réglages. Faux serveur : down=1, catégorie adulte de test.
+  Tests unitaires V13Tests, tests UI des gestes, contrôle CI des journaux (check_logs.py), captures 20 à 48.
+- Prochaine action : 1er push sur `v13`, corriger les erreurs de compilation, puis revoir les captures.
+
 
 # Player TV iOS — suivi de la nuit du 4 au 5 décembre 2026
 

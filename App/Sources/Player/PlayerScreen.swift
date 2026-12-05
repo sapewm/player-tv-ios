@@ -17,21 +17,27 @@ struct PlayerScreen: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            EngineHost(view: ctl.engine.videoView, generation: ctl.engineGeneration).ignoresSafeArea()
-            GeometryReader { g in
-                Color.black.opacity(0.001).contentShape(Rectangle())
-                    .gesture(SpatialTapGesture(count: 2)
-                        .onEnded { v in ctl.doubleTap(at: g.size.width > 0 ? v.location.x / g.size.width : 0.5) }
-                        .exclusively(before: TapGesture().onEnded { ctl.toggleControls() }))
-            }
-            .environment(\.layoutDirection, .leftToRight)
-            .ignoresSafeArea()
+            EngineHost(view: ctl.engine.videoView, generation: ctl.engineGeneration, aspect: ctl.aspect, videoSize: ctl.videoSize)
+                .ignoresSafeArea()
+            GestureLayer(ctl: ctl, locked: ctl.locked).ignoresSafeArea()
             if ctl.buffering && !ctl.failed {
-                ProgressView().progressViewStyle(.circular).tint(.white).scaleEffect(1.5).allowsHitTesting(false)
+                VStack(spacing: 14) {
+                    ProgressView().progressViewStyle(.circular).tint(.white).scaleEffect(1.5)
+                    if ctl.reconnecting {
+                        Text(t.reconnecting(ctl.reconnectAttempt, PlayerController.maxReconnects))
+                            .font(.subheadline.bold()).foregroundColor(.white)
+                            .padding(.horizontal, 14).padding(.vertical, 7)
+                            .background(Capsule().fill(Color.black.opacity(0.6)))
+                            .accessibilityIdentifier("reconnecting")
+                    }
+                }
+                .allowsHitTesting(false)
             }
             if ctl.failed { failurePanel }
-            if ctl.controlsVisible { controls.transition(.opacity) }
-            pills
+            if ctl.controlsVisible && !ctl.locked { controls.transition(.opacity) }
+            if !ctl.locked { pills }
+            overlays
+            if ctl.locked { lockOverlay }
         }
         .animation(.easeInOut(duration: 0.2), value: ctl.controlsVisible)
         .statusBarHidden(true)
@@ -45,6 +51,62 @@ struct PlayerScreen: View {
             ctl.end()
             if UIDevice.current.userInterfaceIdiom == .phone { Orientation.lock(.allButUpsideDown, rotateTo: .portrait) }
         }
+        .onChange(of: ctl.shouldClose) { close in if close { self.close() } }
+    }
+
+    private var t: Tx { model.t }
+
+    // MARK: v1.3 overlays
+
+    /// x2 / rewind badge, brightness / volume gauge, channel banner, sleep-timer warning.
+    private var overlays: some View {
+        ZStack {
+            VStack {
+                if ctl.boost || ctl.rewinding {
+                    Text(ctl.boost ? t.x2 : t.rewind2)
+                        .font(.headline.monospacedDigit()).foregroundColor(.white)
+                        .padding(.horizontal, 16).padding(.vertical, 8)
+                        .background(Capsule().fill(Color.black.opacity(0.6)))
+                        .accessibilityIdentifier(ctl.boost ? "badge-x2" : "badge-rewind")
+                        .padding(.top, 24)
+                }
+                if let b = ctl.zapBanner {
+                    Text(b).font(.title3.bold()).foregroundColor(.white).lineLimit(1)
+                        .padding(.horizontal, 20).padding(.vertical, 10)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(Color.black.opacity(0.65)))
+                        .accessibilityIdentifier("zap-banner")
+                        .padding(.top, 24)
+                }
+                Spacer()
+                if ctl.sleepWarning && !ctl.shouldClose {
+                    HStack(spacing: 14) {
+                        Image(systemName: "moon.zzz.fill").foregroundColor(Brand.lagon)
+                        Text(t.sleepSoon).font(.headline).foregroundColor(.white)
+                        Button(t.sleepContinue) { ctl.sleepContinue() }
+                            .buttonStyle(PillButtonStyle(filled: true))
+                            .accessibilityIdentifier("sleep-continue")
+                    }
+                    .padding(.horizontal, 18).padding(.vertical, 10)
+                    .background(Capsule().fill(Color(hex: 0x131A2B, alpha: 0.92)))
+                    .accessibilityIdentifier("sleep-banner")
+                    .padding(.bottom, ctl.controlsVisible ? 110 : 40)
+                }
+            }
+            if let g = ctl.gauge {
+                HStack {
+                    if g.kind == .brightness { Spacer() }
+                    GaugeView(gauge: g).padding(.horizontal, 48)
+                    if g.kind == .volume { Spacer() }
+                }
+                .environment(\.layoutDirection, .leftToRight)
+                .allowsHitTesting(false)
+            }
+        }
+    }
+
+    /// Locked screen: only the padlock answers, to a long press.
+    private var lockOverlay: some View {
+        LockOverlay(hint: t.unlockHint) { ctl.unlock() }
     }
 
     private func close() { model.nowPlaying = nil }
@@ -121,6 +183,10 @@ struct PlayerScreen: View {
                 }
             }
             Spacer()
+            Button { ctl.lock() } label: { Image(systemName: "lock.open").font(.title3).frame(width: 44, height: 44) }
+                .accessibilityLabel(t.lockScreen)
+                .accessibilityIdentifier("lock")
+            optionsMenu
             if ctl.canPiP {
                 Button { ctl.startPiP() } label: { Image(systemName: "pip.enter").font(.title3).frame(width: 44, height: 44) }
                     .accessibilityLabel(s.pip)
@@ -161,6 +227,7 @@ struct PlayerScreen: View {
 
     private var bottomBar: some View {
         VStack(spacing: 6) {
+            if ctl.item.kind == .live { LiveGuide(item: ctl.item, t: t) }
             if !ctl.isLive {
                 SeekBar(position: ctl.scrubbing ?? ctl.position, duration: ctl.duration,
                         onScrub: { t in ctl.scrubbing = t; ctl.poke() },
@@ -170,6 +237,13 @@ struct PlayerScreen: View {
             HStack(spacing: 18) {
                 if ctl.isLive {
                     Label(s.direct, systemImage: "dot.radiowaves.left.and.right").font(.subheadline.bold()).foregroundColor(Brand.lagon)
+                    if let p = ctl.previousChannel {
+                        Button { ctl.goPreviousChannel() } label: {
+                            Label(t.prevChannel, systemImage: "arrow.uturn.backward").font(.subheadline.bold()).lineLimit(1)
+                        }
+                        .accessibilityIdentifier("prev-channel")
+                        .accessibilityHint(p.name)
+                    }
                 } else {
                     Text("\(TimeText.clock(ctl.scrubbing ?? ctl.position)) / \(TimeText.clock(ctl.duration))")
                         .font(.subheadline.monospacedDigit()).foregroundColor(.white.opacity(0.9))
@@ -214,6 +288,50 @@ struct PlayerScreen: View {
         .accessibilityLabel(s.speed)
     }
 
+    /// Picture format, sleep timer and (VLC) subtitle delay.
+    private var optionsMenu: some View {
+        Menu {
+            Section(t.aspect) {
+                ForEach(PlayerController.aspectModes, id: \.self) { m in
+                    Button { ctl.setAspect(m) } label: { optionLabel(aspectName(m), ctl.aspect == m) }
+                }
+            }
+            Section(t.sleepTimer) {
+                Button { ctl.setSleep(0) } label: { optionLabel(t.sleepOff, ctl.sleepChoice == 0) }
+                ForEach([30, 60, 90], id: \.self) { m in
+                    Button { ctl.setSleep(m) } label: { optionLabel(t.sleepMinutes(m), ctl.sleepChoice == m) }
+                }
+                if !ctl.isLive {
+                    Button { ctl.setSleep(-1) } label: {
+                        optionLabel(ctl.isEpisode ? t.sleepEndEpisode : t.sleepEndMovie, ctl.sleepChoice == -1)
+                    }
+                }
+            }
+            if ctl.canSubtitleDelay {
+                Section(t.subsDelay + String(format: " : %+.1f s", ctl.subDelay)) {
+                    Button { ctl.adjustSubtitleDelay(-0.5) } label: { Label("−0,5 s", systemImage: "minus") }
+                    Button { ctl.adjustSubtitleDelay(0.5) } label: { Label("+0,5 s", systemImage: "plus") }
+                    if ctl.subDelay != 0 {
+                        Button { ctl.adjustSubtitleDelay(-ctl.subDelay) } label: { Text("0 s") }
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: ctl.sleepChoice != 0 ? "moon.zzz.fill" : "ellipsis.circle").font(.title3).frame(width: 44, height: 44)
+        }
+        .accessibilityLabel(t.moreOptions)
+        .accessibilityIdentifier("player-options")
+    }
+
+    private func aspectName(_ m: String) -> String {
+        switch m {
+        case "fit": return t.aspectFit
+        case "fill": return t.aspectFill
+        case "zoom": return t.aspectZoom
+        default: return m
+        }
+    }
+
     private func speedLabel(_ v: Double) -> String {
         v == 1 ? "1×" : String(format: "%g×", v)
     }
@@ -223,30 +341,126 @@ struct PlayerScreen: View {
     }
 }
 
-/// Hosts the engine's video view (replaced when the controller switches engine).
+/// Hosts the engine's video view (replaced when the controller switches engine), placed by the picture format.
 struct EngineHost: UIViewRepresentable {
     let view: UIView
     let generation: Int
+    var aspect = "fit"
+    var videoSize: CGSize = .zero
 
-    func makeUIView(context: Context) -> UIView {
-        let container = UIView()
-        container.backgroundColor = .black
-        attach(view, to: container)
+    func makeUIView(context: Context) -> VideoContainer {
+        let container = VideoContainer()
+        container.attach(view)
+        container.aspect = aspect
+        container.videoSize = videoSize
         return container
     }
 
-    func updateUIView(_ container: UIView, context: Context) {
-        if view.superview !== container {
-            container.subviews.forEach { $0.removeFromSuperview() }
-            attach(view, to: container)
+    func updateUIView(_ container: VideoContainer, context: Context) {
+        container.attach(view)
+        container.aspect = aspect
+        container.videoSize = videoSize
+    }
+}
+
+/// Brightness or volume, while the finger slides.
+struct GaugeView: View {
+    let gauge: Gauge
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(systemName: gauge.kind == .brightness ? "sun.max.fill" : (gauge.value < 0.01 ? "speaker.slash.fill" : "speaker.wave.2.fill"))
+                .font(.title3).foregroundColor(.white)
+            ZStack(alignment: .bottom) {
+                Capsule().fill(Color.white.opacity(0.25))
+                Capsule().fill(Brand.lagon).frame(height: max(140 * gauge.value, 6))
+            }
+            .frame(width: 8, height: 140)
+            Text("\(Int((gauge.value * 100).rounded())) %").font(.caption.monospacedDigit().bold()).foregroundColor(.white)
+        }
+        .padding(.vertical, 14).padding(.horizontal, 12)
+        .background(RoundedRectangle(cornerRadius: 16).fill(Color.black.opacity(0.55)))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("gauge")
+    }
+}
+
+/// Live channel: the programme on now (with its progress) and the next one, from the guide.
+struct LiveGuide: View {
+    let item: MediaItem
+    let t: Tx
+    @ObservedObject private var epg = EPGStore.shared
+
+    var body: some View {
+        let nn = epg.nowNext(item.id)
+        if nn.now != nil || nn.next != nil {
+            VStack(alignment: .leading, spacing: 4) {
+                if let now = nn.now {
+                    Text(t.epgNow(now.title, EPGStore.clock(now.start), EPGStore.clock(now.end)))
+                        .font(.subheadline.bold()).lineLimit(1)
+                    GeometryReader { g in
+                        let total = max(now.end.timeIntervalSince(now.start), 1)
+                        let f = min(max(Date().timeIntervalSince(now.start) / total, 0), 1)
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.white.opacity(0.25))
+                            Capsule().fill(Brand.lagon).frame(width: g.size.width * f)
+                        }
+                    }
+                    .frame(height: 4)
+                }
+                if let next = nn.next {
+                    Text(t.epgNext(next.title) + " · " + EPGStore.clock(next.start))
+                        .font(.caption).foregroundColor(.white.opacity(0.75)).lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("live-guide")
         }
     }
+}
 
-    private func attach(_ v: UIView, to container: UIView) {
-        v.translatesAutoresizingMaskIntoConstraints = true
-        v.frame = container.bounds
-        v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        container.addSubview(v)
+/// Locked player: every touch is ignored except a long press on the padlock; a touch shows how to unlock.
+struct LockOverlay: View {
+    let hint: String
+    let unlock: () -> Void
+    @State private var showHint = true
+    @State private var hideTask: Task<Void, Never>?
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Color.black.opacity(0.001).contentShape(Rectangle())
+                .onTapGesture { flash() }
+            VStack(spacing: 10) {
+                Image(systemName: "lock.fill").font(.system(size: 26, weight: .semibold)).foregroundColor(.white)
+                    .frame(width: 60, height: 60).background(Circle().fill(Color.black.opacity(0.55)))
+                    .onLongPressGesture(minimumDuration: 0.8) { unlock() }
+                    .onTapGesture { flash() }
+                    .accessibilityElement()
+                    .accessibilityIdentifier("unlock")
+                    .accessibilityLabel(hint)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { unlock() }
+                if showHint {
+                    Text(hint).font(.subheadline.bold()).foregroundColor(.white)
+                        .padding(.horizontal, 14).padding(.vertical, 7)
+                        .background(Capsule().fill(Color.black.opacity(0.6)))
+                        .transition(.opacity)
+                }
+            }
+            .padding(.top, 30)
+        }
+        .ignoresSafeArea()
+        .onAppear { flash() }
+    }
+
+    private func flash() {
+        withAnimation { showHint = true }
+        hideTask?.cancel()
+        hideTask = Task {
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            if !Task.isCancelled { withAnimation { showHint = false } }
+        }
     }
 }
 

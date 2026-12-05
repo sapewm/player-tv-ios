@@ -7,7 +7,24 @@ the machine. Login: user "demo", password "demo".
 
     python3 tools/fake_xtream.py [port]         (default 8099)
     BIG=1 python3 tools/fake_xtream.py          (adds ~70 000 films to test a big catalogue)
+
+Test helpers (v1.3, same as the Android fake server of v1.6):
+- Programme guide: channels whose id isn't a multiple of 4 have an epg_channel_id; get_short_epg and
+  get_simple_data_table give 30-min programmes around now (titles / descriptions in base64, as real panels do).
+- youtube_trailer in get_vod_info (even film ids) and get_series_info (even series ids).
+- Film 5037 « Test langues (FR/EN) » is an mp4 with two audio languages (Tests/Media/lang.mp4).
+- Films and episodes in mp4 are served padded to PAD_MB (default 12) with an mp4 « free » box, so a
+  download lasts long enough to measure its speed, pause it and resume it (Range).
+- GET /__bump?series=ID       -> that series' last_modified becomes now (new-episode badge test).
+- GET /__mode?one=1&code=403  -> one connection at a time: a video request while another video transfer (other
+                                 path) is still running is refused with that HTTP code. one=0 turns it off.
+- GET /__mode?down=1          -> every video request (live, film, episode, HLS) answers 503: a cut, to test the
+                                 automatic reconnection. down=0 brings the streams back.
+- GET /__stats                -> requests counted per action / kind, transfers running, finished transfers with
+                                 their real speed (bytes sent / seconds), to check the app's speed limit.
+- HEAD on a video path gives its size without the body.
 """
+import base64
 import json
 import os
 import re
@@ -24,12 +41,14 @@ MEDIA = os.path.join(ROOT, "Tests", "Media")
 USER, PASS = "demo", "demo"
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8099
 NOW = int(time.time())
+PAD = int(float(os.environ.get("PAD_MB", "12")) * 1_000_000)
+TRAILER = "aqz-KE-bpKQ"
 
 # ---------------------------------------------------------------- invented catalogue
 
 LIVE_CATS = [
     ("1", "Infos"), ("2", "Sport"), ("3", "Cinéma"), ("4", "Jeunesse"),
-    ("5", "Musique"), ("6", "Documentaires"), ("7", "قنوات عربية"),
+    ("5", "Musique"), ("6", "Documentaires"), ("7", "قنوات عربية"), ("8", "Adultes +18 (test)"),
 ]
 LIVE_NAMES = {
     "1": ["Lagon Info", "Encre Actu 24", "Horizon Monde", "Info Express Démo", "Le Fil Continu", "Région Plus"],
@@ -39,6 +58,7 @@ LIVE_NAMES = {
     "5": ["Rythmes FM Vision", "Jazz Lagon", "Hits Démo", "Classique Live"],
     "6": ["Planète Curieuse", "Océans Démo", "Histoire Vivante", "Sciences & Ciel"],
     "7": ["قناة الأفق", "الأخبار التجريبية", "رياضة لاغون", "أطفال المرح", "دراما الشرق", "وثائقي العالم"],
+    "8": ["Canal Minuit (test)", "Nuit Privée (test)"],
 }
 VOD_CATS = [("10", "Action"), ("11", "Comédie"), ("12", "Drame"), ("13", "Animation"),
             ("14", "Science-fiction"), ("15", "أفلام عربية")]
@@ -79,7 +99,8 @@ def build():
         for name in LIVE_NAMES[cid]:
             sid += 1
             live.append({"num": len(live) + 1, "name": name, "stream_type": "live", "stream_id": sid,
-                         "stream_icon": f"/img/logo/{sid}.png", "epg_channel_id": None,
+                         "stream_icon": f"/img/logo/{sid}.png",
+                         "epg_channel_id": f"ch{sid}.demo" if sid % 4 else None,
                          "added": str(NOW - sid * 3600), "category_id": cid, "tv_archive": 0})
     vid = 5000
     for cid, _ in VOD_CATS:
@@ -89,6 +110,10 @@ def build():
                         "stream_icon": f"/img/poster/{vid}.png", "rating": "7.2",
                         "added": str(NOW - (vid % 97) * 86400), "category_id": cid,
                         "container_extension": "mkv" if i % 3 == 2 else "mp4"})
+    vid += 1   # 5037: two audio languages (download export test)
+    vod.append({"num": len(vod) + 1, "name": "Test langues (FR/EN)", "stream_type": "movie", "stream_id": vid,
+                "stream_icon": f"/img/poster/{vid}.png", "rating": "7.0", "added": str(NOW - 40 * 86400),
+                "category_id": "12", "container_extension": "mp4"})
     if os.environ.get("BIG") == "1":
         for n in range(70000):
             vid += 1
@@ -124,7 +149,49 @@ def series_info(handler, rid):
                         "info": {"movie_image": f"http://{host(handler)}/img/still/{eid}.png", "duration_secs": 6}})
         eps[str(season)] = lst
     return {"seasons": [{"season_number": 1}, {"season_number": 2}],
-            "info": {"name": sr["name"], "plot": sr["plot"], "cover": sr["cover"]}, "episodes": eps}
+            "info": {"name": sr["name"], "plot": sr["plot"], "cover": sr["cover"],
+                     "youtube_trailer": TRAILER if int(rid) % 2 == 0 else ""}, "episodes": eps}
+
+
+SHOWS = ["Le journal", "Météo", "Documentaire : les océans", "Film : La grande aventure", "Sport en direct",
+         "Magazine auto", "Dessins animés", "Débat du soir", "Série : Les voisins", "Concert", "الأخبار", "Cuisine facile"]
+
+
+def b64(text):
+    return base64.b64encode(text.encode("utf-8")).decode("ascii")
+
+
+def epg(stream_id, limit):
+    try:
+        sid = int(stream_id)
+    except ValueError:
+        return {"epg_listings": []}
+    if sid % 4 == 0:
+        return {"epg_listings": []}
+    slot = 1800
+    start = int(time.time()) // slot * slot
+    out = []
+    for k in range(limit):
+        a, b = start + k * slot, start + (k + 1) * slot
+        title = SHOWS[(sid + a // slot) % len(SHOWS)]
+        out.append({"id": str(a), "epg_id": str(sid), "title": b64(title), "lang": "fr",
+                    "start": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(a)),
+                    "end": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(b)),
+                    "description": b64(f"{title} — émission de test sur la chaîne {sid}."),
+                    "channel_id": f"ch{sid}.demo", "start_timestamp": str(a), "stop_timestamp": str(b)})
+    return {"epg_listings": out}
+
+
+STATS = {}
+ACTIVE = {}             # transfer id -> path (video transfers being sent)
+DONE = []               # finished video transfers: path, bytes, seconds, MB/s
+MODE = {"one": False, "code": 403, "down": False}
+LOCK = threading.Lock()
+
+
+def count(key):
+    with LOCK:
+        STATS[key] = STATS.get(key, 0) + 1
 
 
 def absolute(handler, rows, key):
@@ -175,7 +242,24 @@ def png(w, h, seed):
 # ---------------------------------------------------------------- HTTP
 
 MEDIA_FILES = {"ts": ("sample.ts", "video/mp2t"), "mkv": ("sample.mkv", "video/x-matroska"),
-               "mp4": ("sample.mp4", "video/mp4")}
+               "mp4": ("sample.mp4", "video/mp4"), "lang": ("lang.mp4", "video/mp4")}
+_media_cache = {}
+
+
+def media_bytes(key, pad):
+    """The test clip; an mp4 film or episode is padded with a « free » box (still a valid mp4)."""
+    with _png_lock:
+        if (key, pad) in _media_cache:
+            return _media_cache[(key, pad)]
+    name, _ = MEDIA_FILES[key]
+    with open(os.path.join(MEDIA, name), "rb") as f:
+        data = f.read()
+    if pad and name.endswith(".mp4") and len(data) + 8 < PAD:
+        size = PAD - len(data)
+        data = data + struct.pack(">I", size) + b"free" + bytes(size - 8)
+    with _png_lock:
+        _media_cache[(key, pad)] = data
+    return data
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -204,6 +288,25 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(url.query).items()}
         path = url.path
+        if path == "/__bump":
+            rid = q.get("series", "0")
+            with LOCK:
+                for s in SERIES:
+                    if str(s["series_id"]) == rid:
+                        s["last_modified"] = str(int(time.time()))
+            print("BUMP series", rid, flush=True)
+            return self.send_json({"bumped": rid})
+        if path == "/__mode":
+            if "one" in q or "code" in q:
+                MODE["one"] = q.get("one", "0") == "1"
+                MODE["code"] = int(q.get("code", "403"))
+            if "down" in q:
+                MODE["down"] = q.get("down", "0") == "1"
+            print("MODE", MODE, flush=True)
+            return self.send_json(MODE)
+        if path == "/__stats":
+            with LOCK:
+                return self.send_json({"stats": STATS, "active": list(ACTIVE.values()), "done": DONE[-50:]})
         if path == "/player_api.php":
             return self.api(q)
         if path == "/get.php":
@@ -217,18 +320,26 @@ class Handler(BaseHTTPRequestHandler):
         if m:
             if (m.group(2), m.group(3)) != (USER, PASS):
                 return self.send_bytes(b"forbidden", "text/plain", 403)
+            if MODE["down"]:
+                print("COUPÉ (down=1) :", path, flush=True)
+                return self.send_bytes(b"service unavailable", "text/plain", 503)
             ext = m.group(5).lower()
             if ext == "m3u8":
                 return self.hls(m.group(1))
-            return self.media(ext)
+            kind = m.group(1)
+            key = "lang" if (kind == "movie" and m.group(4) == "5037") else ext
+            return self.media(key, pad=kind in ("movie", "series"))
+        if path.startswith("/hls/segment.ts") and MODE["down"]:
+            return self.send_bytes(b"service unavailable", "text/plain", 503)
         if path.startswith("/hls/segment.ts"):
-            return self.media("ts")
+            return self.media("ts", pad=False, track=False)
         self.send_bytes(b"not found", "text/plain", 404)
 
     def api(self, q):
         if (q.get("username"), q.get("password")) != (USER, PASS):
             return self.send_json({"user_info": {"auth": 0}})
         action = q.get("action", "")
+        count(action or "login")
         if action == "":
             h = host(self)
             return self.send_json({
@@ -254,8 +365,13 @@ class Handler(BaseHTTPRequestHandler):
         if action == "get_vod_info":
             vid = q.get("vod_id", "0")
             mv = next((v for v in VOD if str(v["stream_id"]) == vid), None)
-            return self.send_json({"info": {"plot": PLOTS[int(vid) % len(PLOTS)] if mv else "", "duration_secs": 6},
+            even = vid.isdigit() and int(vid) % 2 == 0
+            return self.send_json({"info": {"plot": PLOTS[int(vid) % len(PLOTS)] if mv else "", "duration_secs": 6,
+                                            "youtube_trailer": TRAILER if mv and even else ""},
                                    "movie_data": {"stream_id": vid, "name": mv["name"] if mv else ""}})
+        if action in ("get_short_epg", "get_simple_data_table"):
+            lim = int(q.get("limit", "4") or 4) if action == "get_short_epg" else 48
+            return self.send_json(epg(q.get("stream_id", "0"), lim))
         self.send_json([])
 
     def playlist(self, q):
@@ -281,10 +397,13 @@ class Handler(BaseHTTPRequestHandler):
         lines.append("#EXT-X-ENDLIST")
         self.send_bytes(("\n".join(lines) + "\n").encode(), "application/vnd.apple.mpegurl")
 
-    def media(self, ext):
-        name, ctype = MEDIA_FILES.get(ext, MEDIA_FILES["mp4"])
-        with open(os.path.join(MEDIA, name), "rb") as f:
-            data = f.read()
+    def media(self, key, pad, track=True):
+        name, ctype = MEDIA_FILES.get(key, MEDIA_FILES["mp4"])
+        data = media_bytes(key if key in MEDIA_FILES else "mp4", pad)
+        # ETag / Last-Modified: iOS needs them to resume a background download (resume data).
+        status, start, end = 200, 0, len(data) - 1
+        extra = {"Accept-Ranges": "bytes", "ETag": f'"{key}-{len(data)}"',
+                 "Last-Modified": time.strftime("%a, %d %b %Y %H:%M:%S GMT", time.gmtime(NOW - 86400))}
         rng = self.headers.get("Range")
         if rng:
             m = re.fullmatch(r"bytes=(\d*)-(\d*)", rng.strip())
@@ -294,10 +413,46 @@ class Handler(BaseHTTPRequestHandler):
                 end = min(end, len(data) - 1)
                 if start > end:
                     return self.send_bytes(b"", ctype, 416, {"Content-Range": f"bytes */{len(data)}"})
-                return self.send_bytes(data[start:end + 1], ctype, 206,
-                                       {"Content-Range": f"bytes {start}-{end}/{len(data)}", "Accept-Ranges": "bytes"})
-        self.send_bytes(data, ctype, extra={"Accept-Ranges": "bytes"})
-
+                status = 206
+                extra["Content-Range"] = f"bytes {start}-{end}/{len(data)}"
+        if self.command == "HEAD" or not track:
+            return self.send_bytes(data[start:end + 1], ctype, status, extra)
+        path = urlparse(self.path).path
+        count(path.split("/")[1])
+        with LOCK:
+            busy = MODE["one"] and any(v != path for v in ACTIVE.values())
+        if busy:
+            print("REFUSÉ (une seule connexion) :", path, flush=True)
+            return self.send_bytes(b'{"error":"max connections reached"}', "application/json", MODE["code"])
+        tid = object()
+        with LOCK:
+            ACTIVE[tid] = path
+        t0, sent = time.time(), 0
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(end - start + 1))
+            for k, v in extra.items():
+                self.send_header(k, v)
+            self.end_headers()
+            pos = start
+            while pos <= end:
+                chunk = data[pos:min(pos + 65536, end + 1)]
+                self.wfile.write(chunk)
+                sent += len(chunk)
+                pos += len(chunk)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass
+        finally:
+            secs = max(time.time() - t0, 0.001)
+            with LOCK:
+                ACTIVE.pop(tid, None)
+                if sent > 1_000_000:
+                    DONE.append({"path": path, "range": rng or "", "bytes": sent, "seconds": round(secs, 2),
+                                 "MBps": round(sent / secs / 1_000_000, 2)})
+            if sent > 1_000_000:
+                print(f"TRANSFERT {path} {rng or ''} : {sent} octets en {secs:.1f} s = {sent / secs / 1_000_000:.2f} Mo/s",
+                      flush=True)
 
 if __name__ == "__main__":
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)

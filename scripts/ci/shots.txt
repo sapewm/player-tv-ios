@@ -20,3 +20,47 @@
 # M3U playlist profile (get.php of the fake server).
 15-m3u-direct|-PTReset YES -PTDemoM3U http://127.0.0.1:8099/get.php?username=demo&password=demo -PTScreen live -PTLang fr -PTAmbiance night|8|
 16-m3u-films|-PTScreen movies -PTLang fr -PTAmbiance night|6|
+# --- v1.3 ---
+# Player: states a finger gives (-PTPlayerDemo); the real touches are in the UI test (log « [Geste] »).
+20-geste-x2|-PTDemoHost http://127.0.0.1:8099 -PTScreen moviemkv -PTPlayerDemo x2 -PTLang fr -PTAmbiance night|12|iphone
+21-geste-recul|-PTDemoHost http://127.0.0.1:8099 -PTScreen moviemkv -PTPlayerDemo rewind -PTLang fr -PTAmbiance night|12|iphone
+22-jauge-luminosite|-PTDemoHost http://127.0.0.1:8099 -PTScreen moviemkv -PTPlayerDemo gauge -PTLang fr -PTAmbiance night|11|iphone
+23-zapping-bandeau|-PTDemoHost http://127.0.0.1:8099 -PTScreen player -PTPlayerDemo zap -PTLang fr -PTAmbiance night|8|iphone
+24-chaine-precedente-guide|-PTDemoHost http://127.0.0.1:8099 -PTScreen player -PTPlayerDemo prev -PTLang fr -PTAmbiance night|14|
+25-format-remplir|-PTDemoHost http://127.0.0.1:8099 -PTScreen moviemkv -PTPlayerDemo fill -PTLang fr -PTAmbiance night|11|iphone
+26-format-4-3|-PTDemoHost http://127.0.0.1:8099 -PTScreen moviemkv -PTPlayerDemo 4:3 -PTLang fr -PTAmbiance night|11|iphone
+27-cadenas|-PTDemoHost http://127.0.0.1:8099 -PTScreen moviemkv -PTPlayerDemo lock -PTLang fr -PTAmbiance night|8|iphone
+28-minuterie-1-min|-PTDemoHost http://127.0.0.1:8099 -PTScreen moviemkv -PTSleepSeconds 65 -PTLang fr -PTAmbiance night|12|iphone
+# Reconnection: the fake server cuts every stream (down=1), then brings them back.
+!sh|curl -s "http://127.0.0.1:8099/__mode?down=1" > /dev/null|0|iphone
+29-reconnexion|-PTDemoHost http://127.0.0.1:8099 -PTScreen player -PTReconnectScale 0.5 -PTLang fr -PTAmbiance night|22|iphone
+!sh|curl -s "http://127.0.0.1:8099/__mode?down=0" > /dev/null|25|iphone
+29b-reconnexion-reussie|-PTDemoHost http://127.0.0.1:8099 -PTScreen player -PTLang fr -PTAmbiance night|10|iphone
+# Settings: subtitles, downloads, categories, log warning.
+30-reglages-sous-titres|-PTDemoHost http://127.0.0.1:8099 -PTScreen settings -PTSettingsAnchor subtitles -PTLang fr -PTAmbiance night|7|
+31-reglages-telechargements|-PTDemoHost http://127.0.0.1:8099 -PTScreen settings -PTSettingsAnchor downloads -PTLang fr -PTAmbiance night|7|iphone
+32-reglages-journal|-PTDemoHost http://127.0.0.1:8099 -PTScreen settings -PTSettingsAnchor log -PTLang fr -PTAmbiance night|7|iphone
+32b-journal-arabe|-PTDemoHost http://127.0.0.1:8099 -PTScreen settings -PTSettingsAnchor log -PTLang ar -PTAmbiance night|7|iphone
+33-reglages-categories|-PTDemoHost http://127.0.0.1:8099 -PTScreen categories -PTSeedPin 1234 -PTSeedLock 1:12 -PTLang fr -PTAmbiance night|9|
+34-categorie-verrouillee|-PTDemoHost http://127.0.0.1:8099 -PTScreen movies -PTDemoCategory 12 -PTLang fr -PTAmbiance night|8|iphone
+35-code-pin|-PTDemoHost http://127.0.0.1:8099 -PTScreen movies -PTDemoCategory 12 -PTDemoPin YES -PTLang fr -PTAmbiance night|8|iphone
+# Trailer (even ids have one) and the download buttons of the pages.
+36-bande-annonce-film|-PTDemoHost http://127.0.0.1:8099 -PTScreen movie -PTDemoItem mv:5002 -PTLang fr -PTAmbiance night|8|
+37-bande-annonce-serie|-PTDemoHost http://127.0.0.1:8099 -PTScreen seriesdetail -PTDemoItem 8002 -PTLang fr -PTAmbiance night|9|
+# New-episode badge: the fake server changes last_modified of « Brigade du Lagon » (favourite).
+!sh|curl -s "http://127.0.0.1:8099/__bump?series=8001" > /dev/null|1|
+38-badge-nouveau-favoris|-PTDemoHost http://127.0.0.1:8099 -PTScreen favorites -PTForceRefresh YES -PTLang fr -PTAmbiance night|10|
+39-badge-nouveau-grille|-PTDemoHost http://127.0.0.1:8099 -PTScreen series -PTLang fr -PTAmbiance night|8|
+# Downloads (iPhone): confirmation, 1 Mo/s with the app open, pause while a network video plays, end in Photos
+# (.mp4) and Files (.mkv), offline playback, refusal of a second connection (one=1) then retry, unlimited speed.
+40-telechargement-confirmation|-PTDemoHost http://127.0.0.1:8099 -PTScreen movie -PTDemoItem mv:5001 -PTDlSpeed 1 -PTDemoDownload ask -PTLang fr -PTAmbiance night|10|iphone
+41-telechargement-en-cours|-PTDemoHost http://127.0.0.1:8099 -PTScreen downloads -PTDlSpeed 1 -PTDemoDownload go:5001,5003 -PTLang fr -PTAmbiance night|9|iphone
+42-lecture-pendant-telechargement|-PTDemoHost http://127.0.0.1:8099 -PTScreen player -PTLang fr -PTAmbiance night|10|iphone
+43-telechargements-termines|-PTDemoHost http://127.0.0.1:8099 -PTScreen downloads -PTLang fr -PTAmbiance night|28|iphone
+44-lecture-hors-connexion|-PTDemoHost http://127.0.0.1:8099 -PTScreen downloadplay -PTLang fr -PTAmbiance night|10|iphone
+!sh|curl -s "http://127.0.0.1:8099/__mode?one=1&code=403" > /dev/null; (curl -s --limit-rate 100k -o /dev/null http://127.0.0.1:8099/movie/demo/demo/5010.mp4 > /dev/null 2>&1 &)|2|iphone
+45-telechargement-refuse-une-connexion|-PTDemoHost http://127.0.0.1:8099 -PTScreen downloads -PTDlSpeed 3 -PTRetryDelay 20 -PTDemoDownload go:5004 -PTLang fr -PTAmbiance night|8|iphone
+!sh|pkill -f "limit-rate 100k" ; curl -s "http://127.0.0.1:8099/__mode?one=0" > /dev/null|1|iphone
+46-telechargement-apres-refus|-PTDemoHost http://127.0.0.1:8099 -PTScreen downloads -PTDlSpeed 3 -PTRetryDelay 20 -PTLang fr -PTAmbiance night|30|iphone
+47-telechargement-5-mo-s|-PTDemoHost http://127.0.0.1:8099 -PTScreen downloads -PTDlSpeed 5 -PTDemoDownload go:5005 -PTLang fr -PTAmbiance night|9|iphone
+48-telechargement-illimite|-PTDemoHost http://127.0.0.1:8099 -PTScreen downloads -PTDlSpeed 0 -PTDemoDownload go:5037 -PTLang fr -PTAmbiance night|15|iphone

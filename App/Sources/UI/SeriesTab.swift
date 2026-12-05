@@ -51,13 +51,18 @@ struct SeriesScreen: View {
     @State private var demoDone = false
 
     private struct Key: Hashable {
-        let loaded: Date, sel: CategorySel, query: String, sort: Int, favs: Int, recents: Int64
+        let loaded: Date, sel: CategorySel, query: String, sort: Int, favs: Int, recents: Int64, excluded: Set<String>
+    }
+
+    private var lockedHere: Bool {
+        if case .category(let id) = selection { return model.isLocked(.series, id) }
+        return false
     }
 
     var body: some View {
         let s = model.s
         NavigationStack(path: $path) {
-            content
+            SwiftUI.Group { if lockedHere { LockedCategoryView() } else { content } }
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .searchable(text: $query, prompt: String(format: s.searchIn, title))
@@ -65,18 +70,22 @@ struct SeriesScreen: View {
                 .screenBackground(p)
         }
         .task(id: Key(loaded: catalog.loadedAt, sel: selection, query: query, sort: model.sortModes[2],
-                      favs: model.favorites.count, recents: model.recentSeries.first?.last ?? 0)) {
+                      favs: model.favorites.count, recents: model.recentSeries.first?.last ?? 0,
+                      excluded: model.excludedCategories(.series))) {
             let recent = model.recentSeries.map(\.id)
             let favs = model.favIds
             let sort = model.sortModes[2]
             let cat = catalog, sel = selection, q = query
+            let excluded = model.excludedCategories(.series)
             let result = await Task.detached(priority: .userInitiated) {
-                SeriesScreen.filter(cat, sel: sel, query: q, sort: sort, recent: recent, favs: favs)
+                SeriesScreen.filter(cat, sel: sel, query: q, sort: sort, recent: recent, favs: favs, excluded: excluded)
             }.value
             guard !Task.isCancelled else { return }   // a newer search already replaced this one
             items = result
             computed = true
-            if !demoDone, ["seriesdetail", "seriesplayer"].contains(model.demoScreen ?? ""), let first = items.first {
+            let wanted = UserDefaults.standard.string(forKey: "PTDemoItem")
+            if !demoDone, ["seriesdetail", "seriesplayer"].contains(model.demoScreen ?? ""),
+               let first = items.first(where: { $0.id == wanted }) ?? items.first {
                 demoDone = true
                 path = [first]
             }
@@ -117,7 +126,7 @@ struct SeriesScreen: View {
     }
 
     nonisolated static func filter(_ cat: SeriesCatalog, sel: CategorySel, query: String, sort: Int,
-                                   recent: [String], favs: Set<String>) -> [Series] {
+                                   recent: [String], favs: Set<String>, excluded: Set<String> = []) -> [Series] {
         var base: [Series]
         switch sel {
         case .all:
@@ -140,6 +149,9 @@ struct SeriesScreen: View {
                 base = base.filter { Fold.fold($0.name).contains(q) }
             }
         }
+        var inCategory = false
+        if case .category = sel { inCategory = true }
+        if !excluded.isEmpty && !inCategory { base = base.filter { !excluded.contains($0.categoryId) } }
         switch sort {
         case 1: base.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         case 2: base.sort { $0.name.localizedStandardCompare($1.name) == .orderedDescending }
@@ -162,6 +174,9 @@ struct SeriesPoster: View {
                     .clipped()
                 if model.isFav("sr:\(series.id)") { FavBadge().padding(6) }
             }
+            .overlay(alignment: .topLeading) {
+                if model.newSeries.contains(series.id) { NewBadge().padding(6) }
+            }
             .clipShape(RoundedRectangle(cornerRadius: 10))
             Text(series.name).font(.caption.weight(.semibold)).foregroundColor(p.onSurface).lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -181,6 +196,7 @@ struct SeriesDetailView: View {
     @State private var demoDone = false
 
     private var seasons: [Int] { Array(Set(episodes.map(\.season))).sorted() }
+    private var seasonEpisodes: [Episode] { episodes.filter { $0.season == season } }
     private var items: [MediaItem] { model.episodeItems(series, episodes) }
 
     var body: some View {
@@ -211,8 +227,14 @@ struct SeriesDetailView: View {
                         .buttonStyle(.borderedProminent).controlSize(.large)
                     }
                     FavToggleButton(fav: model.fav(of: series))
+                    if loaded && !seasonEpisodes.isEmpty {
+                        DownloadSeasonButton(series: series, episodes: seasonEpisodes)
+                    }
                 }
                 .frame(maxWidth: 520)
+                if loaded, model.trailer(for: "sr:\(series.id)") != nil {
+                    TrailerButton { model.openTrailer("sr:\(series.id)", name: series.name) }
+                }
                 if let plot, !plot.isEmpty {
                     Text(plot).font(.body).foregroundColor(p.onSurface)
                 }
@@ -238,7 +260,7 @@ struct SeriesDetailView: View {
                     }
                     LazyVStack(spacing: 10) {
                         ForEach(all.indices.filter { episodes[$0].season == season }, id: \.self) { i in
-                            EpisodeRow(episode: episodes[i], item: all[i]) { model.play(all[i], queue: all) }
+                            EpisodeRow(episode: episodes[i], item: all[i], series: series) { model.play(all[i], queue: all) }
                         }
                     }
                 }
@@ -249,6 +271,7 @@ struct SeriesDetailView: View {
         .navigationTitle(series.name)
         .navigationBarTitleDisplayMode(.inline)
         .screenBackground(p)
+        .onAppear { model.markSeriesSeen(series) }
         .task {
             let info = await model.seriesInfo(series)
             episodes = info.episodes
@@ -289,6 +312,7 @@ struct SeriesDetailView: View {
 struct EpisodeRow: View {
     let episode: Episode
     let item: MediaItem
+    var series: Series?
     let action: () -> Void
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var p
@@ -309,6 +333,9 @@ struct EpisodeRow: View {
                     .lineLimit(2).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
                 if model.isFav(item.id) { Image(systemName: "star.fill").foregroundColor(p.star) }
+                if let series {
+                    DownloadButton(id: item.id, make: { DownloadManager.entries(series: series, episodes: [episode]) }, compact: true)
+                }
             }
             .padding(8)
             .background(RoundedRectangle(cornerRadius: 12).fill(p.surface))
@@ -316,5 +343,26 @@ struct EpisodeRow: View {
         }
         .buttonStyle(.plain)
         .contextMenu { FavMenuButton(fav: model.fav(of: item)) }
+    }
+}
+
+/// « Télécharger la saison »: the episodes of the season shown that are not downloaded yet.
+struct DownloadSeasonButton: View {
+    let series: Series
+    let episodes: [Episode]
+    @EnvironmentObject private var model: AppModel
+    @ObservedObject private var dm = DownloadManager.shared
+
+    var body: some View {
+        let missing = episodes.filter { dm.item("ep:\($0.id)") == nil }
+        Button {
+            dm.request(DownloadManager.entries(series: series, episodes: missing))
+        } label: {
+            Label(model.t.downloadSeason + (missing.count < episodes.count ? " (\(missing.count))" : ""),
+                  systemImage: "arrow.down.circle").frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered).controlSize(.large)
+        .disabled(missing.isEmpty || dm.checking)
+        .accessibilityIdentifier("download-season")
     }
 }

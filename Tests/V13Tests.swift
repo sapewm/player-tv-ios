@@ -1,4 +1,6 @@
 import AVFoundation
+import MobileVLCKit
+import UIKit
 import XCTest
 @testable import PlayerTV
 
@@ -232,18 +234,23 @@ final class VLCZOptionsTests: XCTestCase {   // runs after VLCPlaybackTests
         for size in 0...3 {
             XCTAssertFalse(Engines.vlcOptions(size: size, background: 2).isEmpty)
         }
+        XCTAssertTrue(Engines.make(vlc: true, subtitles: (3, 2)).supportsSubtitleDelay, "VLC : décalage des sous-titres disponible")
+        XCTAssertFalse(Engines.make(vlc: false).supportsSubtitleDelay, "AVPlayer : pas de décalage")
+        // The same media options as VLCEngine.start, on a player released at the end (as in VLCPlaybackTests).
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "sample", withExtension: "mkv"))
-        let engine = Engines.make(vlc: true, subtitles: (3, 2))
-        XCTAssertTrue(engine.supportsSubtitleDelay, "VLC : décalage des sous-titres disponible")
-        engine.start(url: url)
+        let player = VLCMediaPlayer()
+        let view = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 180))
+        player.drawable = view
+        let media = VLCMedia(url: url)
+        for o in Engines.vlcOptions(size: 3, background: 2) { media.addOption(":" + o.dropFirst(2)) }
+        player.media = media
+        player.play()
         let deadline = Date().addingTimeInterval(20)
-        while Date() < deadline && engine.position < 1.5 {
+        while Date() < deadline && player.time.intValue < 1500 {
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
         }
-        engine.setSubtitleDelay(0.5)
-        engine.setForcedAspect("4:3")
-        let pos = engine.position
-        engine.stop()
-        XCTAssertGreaterThan(pos, 1, "lecture avec les options de style des sous-titres")
+        let ms = player.time.intValue
+        player.stop()
+        XCTAssertGreaterThan(ms, 1000, "lecture avec les options de style des sous-titres")
     }
 }

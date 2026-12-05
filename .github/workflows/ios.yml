@@ -54,16 +54,31 @@ jobs:
           python3 tools/fake_xtream.py 8099 > logs/unit-fake-server.log 2>&1 &
           SERVER=$!
           sleep 3
-          if ! xcodebuild test -project PlayerTV.xcodeproj -scheme PlayerTV \
+          xcodebuild test -project PlayerTV.xcodeproj -scheme PlayerTV \
                -destination "id=${{ steps.sim.outputs.iphone }}" -derivedDataPath build/sim \
                -test-timeouts-enabled YES -default-test-execution-time-allowance 120 \
                -maximum-test-execution-time-allowance 180 \
-               CODE_SIGNING_ALLOWED=NO > logs/test.log 2>&1; then
-            kill $SERVER 2>/dev/null
+               CODE_SIGNING_ALLOWED=NO > logs/test.log 2>&1 &
+          XB=$!
+          # Watchdog: if the test host app does not close once every test has run, the result line decides.
+          done_at=0
+          while kill -0 $XB 2>/dev/null; do
+            sleep 10
+            if [ "$done_at" = 0 ] && grep -q "Test Suite 'All tests' \(passed\|failed\)" logs/test.log; then done_at=$(date +%s); fi
+            if [ "$done_at" != 0 ] && [ $(( $(date +%s) - done_at )) -gt 120 ]; then
+              echo "::warning::xcodebuild ne s'est pas terminé 2 min après la fin des tests : arrêté"
+              kill $XB 2>/dev/null; sleep 5; kill -9 $XB 2>/dev/null
+              xcrun simctl shutdown "${{ steps.sim.outputs.iphone }}" > /dev/null 2>&1 || true
+              break
+            fi
+          done
+          wait $XB 2>/dev/null; rc=$?
+          kill $SERVER 2>/dev/null
+          if grep -q "\*\* TEST SUCCEEDED\|Test Suite 'All tests' passed" logs/test.log; then rc=0; fi
+          if [ "$rc" != 0 ] || grep -q "Test Suite 'All tests' failed" logs/test.log; then
             echo "::group::errors"; grep -E "error:|failed|FAILED|\*\* TEST" logs/test.log | head -80; echo "::endgroup::"
             exit 1
           fi
-          kill $SERVER 2>/dev/null
           grep -E "Executed|\*\* TEST|skipped" logs/test.log | tail -8
           echo "--- v1.3 : mesures"; grep -E "Débit limité|Réécriture|VLC (ts|mkv)" logs/test.log | head -10 || true
           grep -E "TRANSFERT" logs/unit-fake-server.log | head -10 || true

@@ -1,6 +1,10 @@
 # Player TV pour iPhone et iPad — livraison
 
-**Version : v1.3** (iOS 16 ou plus, iPhone et iPad).
+**Version installable : v1.3** (iOS 16 ou plus, iPhone et iPad).
+
+> **v1.4 (activation à distance par code) : prête sur la branche `v14`, pas encore publiée.** Elle attend
+> l'adresse du relais (compte Cloudflare à créer). Tant que cette adresse n'existe pas, une IPA v1.4 serait
+> identique à la v1.3 pour l'utilisateur : la fonction est entièrement cachée. Voir « v1.4 » plus bas.
 
 - Fichier à installer : `C:\TV\iptv-ios\dist\PlayerTV-unsigned.ipa` (≈ 52 Mo, même fichier que
   `PlayerTV-v1.3-unsigned.ipa`). Empreinte SHA-256 (aussi dans `dist\PlayerTV-unsigned.ipa.sha256`) :
@@ -85,6 +89,33 @@
 - Pas fait : le **mode nuit** (compression du son) — VLCKit ne permet pas de l'activer proprement en cours de
   lecture et AVPlayer n'a pas de compresseur simple.
 
+**v1.4** (branche `v14`, pas encore publiée — version 1.4.0, build 7)
+- **Activation à distance par code.** Sur l'écran de connexion (aucun profil), sous le titre :
+  « **Code de cet appareil : K7P2-9XQM** », avec l'aide « Donne ce code à la personne qui gère ton abonnement :
+  le profil arrivera tout seul ici. » et l'état « En attente d'un profil… ».
+  - Le gestionnaire tape ce code dans l'appli PC avec le serveur, l'utilisateur et le mot de passe, puis
+    « Envoyer ». En **10 à 20 s**, le profil est vérifié, enregistré et actif, comme une saisie manuelle.
+  - **Toucher le code le copie** (pour l'envoyer par message).
+  - Si le serveur refuse les identifiants reçus, le **formulaire est pré-rempli** avec ce qui a été reçu et
+    l'erreur habituelle s'affiche : on peut corriger à la main.
+  - L'appli interroge le relais toutes les 10 s pendant 10 min, puis toutes les 60 s, et **s'arrête au bout
+    d'1 h** (« Attente arrêtée. Touche ici pour relancer. ») ; seulement quand l'écran est visible et l'appli
+    au premier plan. Le serveur IPTV n'est jamais contacté pour ça.
+- **Réglages > Activation à distance** (quand un profil existe déjà) : le code et le bouton **« Recevoir un
+  profil »** (3 min au plus, compte à rebours, « Arrêter »). À la réception : « Ajouter le profil « Nom »
+  (serveur …) et l'utiliser ? » **Oui** / **Non**. Un profil existant n'est jamais remplacé sans ce Oui.
+- **Sécurité** : le relais ne voit ni le code, ni le serveur, ni l'utilisateur, ni le mot de passe (seulement
+  un identifiant de boîte et un contenu chiffré AES-256 + HMAC, clés tirées du code). Chaque profil reçu n'est
+  traité qu'une fois ; la boîte est vidée dès que le profil est enregistré (ou refusé).
+- **Journal** : « Activation à distance : code de l'appareil …, relais … » au démarrage (ou « Activation à
+  distance désactivée (pas d'adresse de relais) »), puis « Relais : attente d'un profil (toutes les 10 s) »,
+  « Relais : profil reçu (xtream, nom « … ») » suivi de la ligne « Profil actif » habituelle, « Relais : boîte
+  vidée », « Relais : profil illisible (HMAC) », « Relais : erreur réseau … (nouvel essai dans N s) ».
+- **Adresse du relais** : fixée à la compilation (Info.plist `PTRelayURL`, réglage `RELAY_URL`), jamais écrite
+  dans le dépôt. Pour publier la v1.4 : créer le relais (Cloudflare), puis la **variable du dépôt `RELAY_URL`**
+  (Settings > Secrets and variables > Actions > Variables) ; la CI la met dans l'IPA et vérifie qu'elle y est.
+  Le code de l'appareil est gardé tant que l'appli n'est pas désinstallée.
+
 ## Installer l'appli sur ton iPhone (ou iPad), pas à pas
 
 Il te faut un PC Windows, le câble de l'iPhone et ton identifiant Apple habituel. Il est gratuit et ne
@@ -155,6 +186,31 @@ les 3 derniers jours. Trois façons de le récupérer :
 Tout a été construit et testé automatiquement sur les Mac de GitHub (Xcode 26.6, iOS 26.5). J'ai utilisé
 un **faux serveur Xtream** monté pour l'occasion : chaînes, films et séries inventés, vidéos de test. Le vrai
 serveur n'a jamais été contacté.
+
+**Vérifié en v1.4** (run CI 47554136110 vert sur la branche `v14` ; relais local `tools/relay/local.mjs` qui
+exécute le vrai code du Worker, faux serveur Xtream ; captures dans `C:\TV\iptv-ios\captures1.4\`) :
+- **Cryptographie** : 11 tests unitaires `RelayTests` réussis. Clés, identifiant de boîte et corps scellé
+  identiques **octet pour octet** aux vecteurs de `tools/relay/vectors.json` (régénérés par `relay.mjs` dans la
+  CI et comparés) ; ouverture ; code faux et corps modifié refusés par le HMAC ; normalisation de la saisie ;
+  cadence 10 s / 60 s / arrêt à 1 h ; empreintes gardées (12 au plus).
+- **De bout en bout** (test UI `RelayUITests`, vrais touchers sur le simulateur iPhone) : appli neuve, **code lu
+  à l'écran**, `send.mjs` envoie le profil pour ce code, **profil actif et chaînes affichées 11,5 s après
+  l'envoi** (10,4 s au run précédent), puis `/__boxes` = `[]` (boîte vidée). Journal : « Relais : profil reçu
+  (xtream, nom « Maison ») » suivi de « Profil actif : Xtream — serveur …, utilisateur demo, mot de passe demo
+  (nom « Maison ») », puis « Relais : boîte vidée ».
+- **Identifiants faux** : formulaire pré-rempli (nom, serveur, utilisateur) avec « Identifiants refusés ou
+  playlist vide. », code toujours affiché (captures `relais-3…` et `iphone-52…`) ; le même corps n'est pas
+  retraité aux interrogations suivantes (2 « profil reçu » pour 2 corps envoyés).
+- **Corps scellé avec un autre code** : ignoré, une seule ligne « Relais : profil illisible (HMAC), ignoré ».
+- **Réglages** : « Recevoir un profil » avec compte à rebours et « Arrêter » ; question « Ajouter le profil
+  « Liste Bureau » (serveur 127.0.0.1:8099) et l'utiliser ? » ; **Oui** : profil M3U ajouté et actif, boîte
+  vidée ; **Non** : rien ne change, boîte vidée (« Relais : profil refusé (Non), rien ne change »).
+- **Attente arrêtée** (heure raccourcie à 12 s pour la capture) : « Attente arrêtée. Touche ici pour relancer. ».
+- **Sans adresse de relais** (même appli, `PTRelayURL` vidé) : écran de connexion et Réglages identiques à la
+  v1.3, journal « Activation à distance désactivée (pas d'adresse de relais) ». L'IPA de la CI contient
+  `PTRelayURL` vide (version 1.4.0 (7)), vérifié par la CI.
+- Rythme mesuré dans le journal du relais : **10 s** d'écart médian entre deux GET d'une même boîte.
+- Captures FR / AR / EN (jour), iPhone et iPad.
 
 **Vérifié en v1.3** (journaux de l'appli et captures des simulateurs, faux serveur local) :
 - **Téléchargements** : fenêtre de confirmation (taille, temps estimé, place libre) ; **1 Mo/s mesuré à
@@ -236,6 +292,18 @@ serveur n'a jamais été contacté.
     la fin de l'exécution précédente.
 
 ## Ce qui n'a pas pu être vérifié sans iPhone
+
+**v1.4 :**
+- **Le vrai relais Cloudflare** : il n'existe pas encore. Tout a été testé avec `local.mjs`, qui exécute le code
+  du Worker avec une mémoire en RAM (pas les vrais Durable Objects, ni l'expiration à 24 h).
+- **L'appli PC** qui envoie le profil : remplacée dans les tests par `send.mjs` (implémentation de référence).
+- **La copie du code au toucher** (presse-papiers) : codée, pas touchée par les tests.
+- **« Arrêter »**, le relancement après « Attente arrêtée » par un toucher, l'arrêt quand l'appli passe en
+  arrière-plan, le passage à 60 s après 10 min réelles : codés, pas vus en vrai (la cadence est vérifiée par
+  un test unitaire, l'arrêt par la capture à heure raccourcie).
+- **Oui suivi d'un refus du serveur** (formulaire pré-rempli depuis les Réglages) : codé, pas testé.
+- **Erreurs réseau vers le relais** (10, 20, 40, 60 s) : vues une fois par hasard au run 47547388441 (« erreur
+  réseau … -1001 (nouvel essai dans 10 s) » puis « joignable à nouveau »), pas provoquées par un test.
 
 **v1.3, à essayer sur ton iPhone :**
 - **Photos** : l'accès complet (album « Player TV », suppression depuis l'appli). Sur le simulateur, seul

@@ -1,4 +1,4 @@
-ÉTAT : EN COURS (v1.4)
+ÉTAT : v1.4 PRÊTE SUR LA BRANCHE v14 (pas publiée : attend l'adresse du relais)
 
 # v1.4 (5 déc. 2026) — activation à distance par code
 - Référence : C:\TV\iptv-relay\SPEC-RELAY.md (relais, cryptographie, comportement, journal, tests).
@@ -13,6 +13,11 @@
 - Run 47547388441 : compilation, 11 tests RelayTests et 4 tests RelayUITests réussis (profil actif 10,4 s après
   l'envoi, /__boxes vide), captures revues ; seule l'étape « Remote activation in the logs » a échoué : journal
   de l'appli non copié (simulateur éteint par xcodebuild, get_app_container impossible). Corrigé (boot avant copie).
+- Run 47554136110 **vert** sur b1fc02d : 48 tests unitaires, 4 tests RelayUITests (profil actif
+  11,5 s après l'envoi, /__boxes vide), check_relay.py OK, IPA 1.4.0 (7) avec PTRelayURL vide. testFilmGestures
+  (v1.3, étape non bloquante) a échoué une fois sur le cadenas, réussi au run précédent : instable, sans lien.
+- Captures v1.4 revues et copiées dans `captures/v1.4/` (28). LIVRAISON-IOS.md à jour.
+- Reste : créer le relais (Cloudflare), puis la variable du dépôt RELAY_URL, tag v1.4 et Release.
 
 
 # v1.3 (5 déc. 2026) — livrée

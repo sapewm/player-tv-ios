@@ -122,6 +122,8 @@ jobs:
           rc=$?
           kill $SERVER 2>/dev/null
           # The app's log of the UI test: the « [Geste] » lines prove which action each real touch reached.
+          xcrun simctl boot "$IPHONE" 2>/dev/null || true
+          xcrun simctl bootstatus "$IPHONE" -b > /dev/null 2>&1 || true
           DATA=$(xcrun simctl get_app_container "$IPHONE" io.github.sapewm.playertv data 2>/dev/null)
           mkdir -p logs/ui-app-logs
           if [ -n "$DATA" ] && [ -d "$DATA/Documents/Journal" ]; then cp "$DATA/Documents/Journal"/* logs/ui-app-logs/ 2>/dev/null || true; fi
@@ -149,7 +151,11 @@ jobs:
           rc=$?
           set -e
           kill $SERVER 2>/dev/null || true
+          # xcodebuild shuts the simulator down at the end: get_app_container needs it booted (run 47547388441).
+          xcrun simctl boot "$IPHONE" 2>/dev/null || true
+          xcrun simctl bootstatus "$IPHONE" -b > /dev/null 2>&1 || true
           DATA=$(xcrun simctl get_app_container "$IPHONE" io.github.sapewm.playertv data 2>/dev/null || true)
+          echo "conteneur de l'appli : ${DATA:-introuvable}"
           mkdir -p logs/relay-app-logs
           if [ -n "$DATA" ] && [ -d "$DATA/Documents/Journal" ]; then cp "$DATA/Documents/Journal"/* logs/relay-app-logs/ 2>/dev/null || true; fi
           xcrun simctl shutdown "$IPHONE" > /dev/null 2>&1 || true

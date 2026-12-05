@@ -188,6 +188,7 @@ struct OnboardingView: View {
                 default:
                     HStack(spacing: 8) { ProgressView().controlSize(.small); Text(t.relayWaiting) }
                         .font(.footnote).foregroundColor(p.onSurfaceVariant)
+                        .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("relay-waiting")
                 }
             }

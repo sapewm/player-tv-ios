@@ -1,4 +1,19 @@
-ÉTAT : TERMINÉ
+ÉTAT : EN COURS (v1.4)
+
+# v1.4 (5 déc. 2026) — activation à distance par code
+- Référence : C:\TV\iptv-relay\SPEC-RELAY.md (relais, cryptographie, comportement, journal, tests).
+- Branche `v14` (depuis main = v1.3). Version 1.4.0 (7). Pas de Release ni de tag v1.4 tant que l'adresse du
+  relais n'existe pas ; pas de fusion dans main.
+- Code : `App/Sources/Core/Relay.swift` (code, clés, ouverture, interrogation, empreintes), écran de connexion
+  (code, aide, état, copie au toucher, formulaire pré-rempli), Réglages (code, « Recevoir un profil », Oui / Non),
+  `Strings14.swift`. Adresse : Info.plist `PTRelayURL` = `$(RELAY_URL)`, vide par défaut.
+- Tests : `Tests/RelayTests.swift` (vecteurs), `UITests/RelayUITests.swift` (bout en bout), captures 50-57,
+  `scripts/ci/check_relay.py`. Relais local : copies dans `tools/relay/` (le dossier `tools/` existait déjà en
+  minuscules : `Tools/relay` et `tools/relay` seraient le même dossier sous Windows et macOS).
+- Run 47547388441 : compilation, 11 tests RelayTests et 4 tests RelayUITests réussis (profil actif 10,4 s après
+  l'envoi, /__boxes vide), captures revues ; seule l'étape « Remote activation in the logs » a échoué : journal
+  de l'appli non copié (simulateur éteint par xcodebuild, get_app_container impossible). Corrigé (boot avant copie).
+
 
 # v1.3 (5 déc. 2026) — livrée
 - Étape : lecture du SPEC v1.6 et du code faite ; plan : journal + téléchargements + gestes d'abord, puis reconnexion, zapping, guide, minuterie, catégories/PIN, badge, format, sous-titres, cadenas, bande-annonce.

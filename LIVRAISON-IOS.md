@@ -58,8 +58,8 @@ demande aucun abonnement développeur. Compte environ 15 minutes la première fo
 - **Une vidéo ne se lance pas** : *Réglages > Redémarrer la connexion*, puis réessaie.
   - Si ça ne passe toujours pas, ouvre *Réglages > Journal de l'appli > Partager le journal*.
   - Le journal ne contient ni adresse de serveur, ni IP, ni identifiant : tu peux me le donner tel quel.
-- Ton abonnement n'autorise **qu'une connexion à la fois** : ne regarde pas sur la TV et sur l'iPhone en même
-  temps, et ferme Hot Player s'il tourne.
+- Si ton abonnement n'autorise **qu'une connexion à la fois**, ne regarde pas sur deux appareils en même temps
+  et ferme les autres lecteurs IPTV qui pourraient tourner.
 
 ## Ce qui marche (vérifié cette nuit sur les simulateurs iPhone et iPad d'Apple)
 
@@ -120,7 +120,7 @@ serveur n'a jamais été contacté.
   vérifié), mais seul un vrai iPhone le confirmera.
 - **Ton vrai serveur Xtream**, que je n'ai pas contacté, comme demandé. À vérifier demain :
   - que la connexion passe ;
-  - que les 16 600 chaînes, 69 000 films et 18 000 séries se chargent ;
+  - que tout ton catalogue (des dizaines de milliers de chaînes, films et séries) se charge ;
   - que le direct démarre en .m3u8, ou bascule bien en .ts.
 - **Les vitesses réelles.** Le premier chargement dépend du serveur et de la connexion de l'iPhone ; les
   mesures de cette nuit viennent d'un Mac.

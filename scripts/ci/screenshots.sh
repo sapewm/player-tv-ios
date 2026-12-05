@@ -33,10 +33,25 @@ for dev in iphone ipad; do
     xcrun simctl io "$UDID" screenshot "$OUT/$dev-$name.png" > /dev/null 2>&1 && echo "shot $dev-$name"
   done
   exec 3<&-
+  # Crash journal: two crashes on purpose (Objective-C exception, then Swift fatal error), then a normal start.
+  # Each start must log how the previous run ended.
+  for kind in exception swift; do
+    xcrun simctl launch --terminate-running-process "$UDID" "$BID" -PTCrashTest "$kind" -PTScreen settings -PTLang fr > /dev/null 2>&1
+    sleep 7
+  done
+  xcrun simctl launch --terminate-running-process "$UDID" "$BID" -PTScreen settings -PTLang fr -PTAmbiance night > /dev/null 2>&1
+  sleep 6
+  xcrun simctl io "$UDID" screenshot "$OUT/$dev-17-apres-plantages.png" > /dev/null 2>&1 && echo "shot $dev-17-apres-plantages"
   # The app's own log (no URL, IP or credential by design): kept so CI can show what happened.
   DATA=$(xcrun simctl get_app_container "$UDID" "$BID" data 2>/dev/null)
-  if [ -n "$DATA" ] && [ -d "$DATA/Library/Caches/Logs" ]; then
-    mkdir -p "$OUT/logs-$dev" && cp "$DATA"/Library/Caches/Logs/*.log "$OUT/logs-$dev/" 2>/dev/null || true
+  mkdir -p "$OUT/logs-$dev"
+  for dir in "$DATA/Documents/Journal" "$DATA/Library/Caches/Logs"; do
+    if [ -n "$DATA" ] && [ -d "$dir" ]; then cp "$dir"/* "$OUT/logs-$dev/" 2>/dev/null || true; fi
+  done
+  echo "--- $dev : fins d'exécution et plantages relevés par le journal"
+  grep -h -E "\[Historique\]|\[PLANTAGE\]|\[Test\]" "$OUT/logs-$dev/"*.log 2>/dev/null | tail -12 || true
+  if ! grep -q "PLANTAGE (exception" "$OUT/logs-$dev/"*.log 2>/dev/null || ! grep -q "PLANTAGE (signal SIGTRAP" "$OUT/logs-$dev/"*.log 2>/dev/null; then
+    echo "::warning::$dev : le journal ne montre pas les deux plantages de test"
   fi
   xcrun simctl shutdown "$UDID" > /dev/null 2>&1 || true
 done

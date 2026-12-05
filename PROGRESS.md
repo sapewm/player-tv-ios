@@ -3,13 +3,13 @@
 # Player TV iOS — suivi de la nuit du 4 au 5 décembre 2026
 
 ## Étape en cours
-Étape 7 : v1.1 (écran toujours allumé pendant la lecture, double-tap ±10 s, commandes écran verrouillé).
-**La v1.0 est livrée** : rien de ce qui suit ne doit la casser (dist/ garde `PlayerTV-v1.0-unsigned.ipa`).
+Étape 8 (5 déc., matin) : v1.2 = journal complet (plantages, fin de l'exécution précédente, cycle de vie, mémoire,
+réseau, coupures du lecteur, rapports iOS MetricKit, dossier visible dans Fichiers) + test UI tactile + captures M3U.
+La v1.1 est publiée (Release v1.1, IPA sha256 8a907bf2…, dans `dist/`).
 
 ## Prochaine action
-Suivre le run CI de la v1.1. S'il est vert : Release v1.1, copier l'IPA dans `dist/` (la v1.0 reste à côté),
-mettre à jour LIVRAISON-IOS.md. S'il échoue : corriger (3 essais max) ou revenir au code de la v1.0 sur main
-(nouveau commit, jamais de push --force) pour que main reste vert.
+Suivre le run CI de la v1.2. Vert : vérifier version 1.2 et captures, Release v1.2, IPA dans `dist/`, LIVRAISON-IOS.md.
+Rouge : `gh run view --log-failed`, corriger (3 essais), sinon retirer ce qui casse.
 
 ## Plan
 1. ✅ Squelette + workflow vert (build simulateur, tests, IPA non signée) — run du 4 déc. 23:2x.
@@ -21,8 +21,9 @@ mettre à jour LIVRAISON-IOS.md. S'il échoue : corriger (3 essais max) ou reven
 5. ✅ Captures iPhone / iPad avec un faux serveur Xtream (`tools/fake_xtream.py`), vérifiées, copiées dans `captures/` (28).
 6. ✅ v1.0 publiée vers 1 h 10 (run 47449415194 vert, commit cfc375c, IPA sha256 2f46caa0…, version 1.0.0 vérifiée
    dans l'Info.plist), copiée dans `dist/`, LIVRAISON-IOS.md écrit, ligne iOS ajoutée dans `C:\TV\iptv\RECAP.md`.
-7. v1.1 : écran toujours allumé pendant la lecture (VLC ne le faisait pas), double-tap gauche / droite = −10 / +10 s,
-   titre et lecture / pause / ⏮ / ⏭ sur l'écran verrouillé et le centre de contrôle.
+7. ✅ v1.1 publiée le 5 déc. vers 8 h (run 47452452808 vert, terminé après le redémarrage du PC par Windows Update à
+   1 h 29) : écran toujours allumé pendant la lecture, double-tap −10 / +10 s, commandes de l'écran verrouillé.
+8. v1.2 : journal complet, test UI tactile, captures reprise / M3U / gros catalogue en copie locale.
 
 ## Décisions
 - Tablette mise en pause : commit « WIP v1.5 tablette — pause pour iOS » (80c4aca) dans `C:\TV\iptv-tablette`.
@@ -43,4 +44,4 @@ mettre à jour LIVRAISON-IOS.md. S'il échoue : corriger (3 essais max) ou reven
   fois au démarrage, ⏮ / ⏭ changent de chaîne en direct.
 
 ## Problèmes
-(aucun bloquant)
+- Le PC a redémarré à 1 h 29 (mise à jour Windows 11 26H2) : session de nuit arrêtée, reprise le matin.

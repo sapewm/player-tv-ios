@@ -51,7 +51,7 @@ struct SeriesScreen: View {
     @State private var demoDone = false
 
     private struct Key: Hashable {
-        let loaded: Date, sel: CategorySel, query: String, sort: Int, favs: Int, recents: Int
+        let loaded: Date, sel: CategorySel, query: String, sort: Int, favs: Int, recents: Int64
     }
 
     var body: some View {
@@ -65,7 +65,7 @@ struct SeriesScreen: View {
                 .screenBackground(p)
         }
         .task(id: Key(loaded: catalog.loadedAt, sel: selection, query: query, sort: model.sortModes[2],
-                      favs: model.favorites.count, recents: model.recentSeries.count)) {
+                      favs: model.favorites.count, recents: model.recentSeries.first?.last ?? 0)) {
             let recent = model.recentSeries.map(\.id)
             let favs = model.favIds
             let sort = model.sortModes[2]
@@ -76,7 +76,7 @@ struct SeriesScreen: View {
             guard !Task.isCancelled else { return }   // a newer search already replaced this one
             items = result
             computed = true
-            if !demoDone, model.demoScreen == "seriesdetail", let first = items.first {
+            if !demoDone, ["seriesdetail", "seriesplayer"].contains(model.demoScreen ?? ""), let first = items.first {
                 demoDone = true
                 path = [first]
             }

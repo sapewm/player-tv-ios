@@ -118,8 +118,9 @@ def series_info(handler, rid):
         lst = []
         for n in range(1, 7):
             eid = int(rid) * 100 + season * 10 + n
+            ext = "m3u8" if (season, n) == (1, 1) else ("mkv" if n == 3 else "mp4")
             lst.append({"id": str(eid), "episode_num": n, "title": f"Épisode {n}",
-                        "container_extension": "mkv" if n == 3 else "mp4", "season": season,
+                        "container_extension": ext, "season": season,
                         "info": {"movie_image": f"http://{host(handler)}/img/still/{eid}.png", "duration_secs": 6}})
         eps[str(season)] = lst
     return {"seasons": [{"season_number": 1}, {"season_number": 2}],
@@ -218,7 +219,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_bytes(b"forbidden", "text/plain", 403)
             ext = m.group(5).lower()
             if ext == "m3u8":
-                return self.hls(m.group(1) == "live")
+                return self.hls(m.group(1))
             return self.media(ext)
         if path.startswith("/hls/segment.ts"):
             return self.media("ts")
@@ -268,9 +269,9 @@ class Handler(BaseHTTPRequestHandler):
             lines.append(f"http://{h}/live/{USER}/{PASS}/{s['stream_id']}.ts")
         self.send_bytes(("\n".join(lines) + "\n").encode("utf-8"), "audio/x-mpegurl")
 
-    def hls(self, live):
-        # The 6 s test clip repeated: about 3 minutes for a channel, once for a film.
-        repeat = 30 if live else 1
+    def hls(self, kind):
+        # The 6 s test clip repeated: 3 minutes for a channel, 6 for an episode, once for a film.
+        repeat = {"live": 30, "series": 60}.get(kind, 1)
         lines = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-TARGETDURATION:7", "#EXT-X-MEDIA-SEQUENCE:0",
                  "#EXT-X-PLAYLIST-TYPE:VOD"]
         for i in range(repeat):

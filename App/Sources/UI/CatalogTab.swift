@@ -108,7 +108,7 @@ struct ItemsScreen: View {
     @State private var demoDone = false
 
     private struct Key: Hashable {
-        let loaded: Date, sel: CategorySel, query: String, sort: Int, favs: Int, recents: Int
+        let loaded: Date, sel: CategorySel, query: String, sort: Int, favs: Int, recents: Int64
     }
 
     var body: some View {
@@ -122,7 +122,7 @@ struct ItemsScreen: View {
                 .screenBackground(p)
         }
         .task(id: Key(loaded: catalog.loadedAt, sel: selection, query: query, sort: model.sortModes[section.rawValue],
-                      favs: model.favorites.count, recents: model.history.count)) {
+                      favs: model.favorites.count, recents: model.history.first?.last ?? 0)) {
             let recentIds = model.history.map(\.id)
             let favs = model.favIds
             let sort = model.sortModes[section.rawValue]

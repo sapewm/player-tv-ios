@@ -87,6 +87,17 @@ final class AppModel: ObservableObject {
             profiles = [SourceConfig(type: .xtream, name: "Démo", host: host, username: "demo", password: "demo")]
             ProfileVault.save(profiles)
         }
+        if let m3u = args.string(forKey: "PTDemoM3U"), profiles.isEmpty {
+            profiles = [SourceConfig(type: .m3u, name: "Démo M3U", m3uUrl: m3u)]
+            ProfileVault.save(profiles)
+        }
+        // "ep:123@170@360": a resume point at 170 s of a 360 s episode (to exercise resume and the next episode).
+        if let seed = args.string(forKey: "PTSeedProgress") {
+            let p = seed.split(separator: "@").map(String.init)
+            if p.count == 3, let pos = Int64(p[1]), let dur = Int64(p[2]) {
+                progress[p[0]] = PlaybackProgress(id: p[0], pos: pos * 1000, dur: dur * 1000, updated: nowMillis())
+            }
+        }
         if let host = args.string(forKey: "PTDemoHost"), favorites.isEmpty {
             // Three favourites from the fake server's invented catalogue, so the stars and the Favoris tab show.
             favorites = [
@@ -104,13 +115,13 @@ final class AppModel: ObservableObject {
         if let a = args.string(forKey: "PTAmbiance"), let amb = Ambiance(rawValue: a) { ambiance = amb }
         switch demoScreen {
         case "movies", "movie", "search", "moviemkv": selectedTab = 1
-        case "series", "seriesdetail": selectedTab = 2
+        case "series", "seriesdetail", "seriesplayer": selectedTab = 2
         case "favorites": selectedTab = 3
         case "settings": selectedTab = 4
         default: selectedTab = 0
         }
 
-        AppLog.i("App", "Démarrage de Player TV \(AppInfo.version) — iOS \(UIDevice.current.systemVersion), \(UIDevice.current.model)")
+        RunMonitor.install()   // logs the start (version, iOS, model); does nothing if the AppDelegate already did it
         updateLogSecrets()
         if activeSource != nil { AppLog.i("Profil", "Profil actif : \(activeSource!.type == .xtream ? "Xtream" : "M3U")") }
     }

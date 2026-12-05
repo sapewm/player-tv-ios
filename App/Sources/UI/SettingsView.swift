@@ -43,8 +43,9 @@ struct SettingsView: View {
                 .listRowBackground(p.surface)
                 Section(footer: Text(s.logHint)) {
                     NavigationLink(s.logTitle) { LogView() }
-                    if let file = AppLog.files().first {
-                        ShareLink(item: file) { Label(s.shareLog, systemImage: "square.and.arrow.up") }
+                    let files = AppLog.shareables()
+                    if !files.isEmpty {
+                        ShareLink(items: files) { Label(s.shareLog, systemImage: "square.and.arrow.up") }
                     }
                 }
                 .listRowBackground(p.surface)

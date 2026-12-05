@@ -57,6 +57,23 @@ jobs:
           fi
           grep -E "Executed|\*\* TEST" logs/test.log | tail -5
 
+      - name: UI smoke test (real touches on the iPhone simulator)
+        continue-on-error: true
+        env:
+          IPHONE: ${{ steps.sim.outputs.iphone }}
+        run: |
+          python3 tools/fake_xtream.py 8099 > logs/ui-fake-server.log 2>&1 &
+          SERVER=$!
+          sleep 3
+          set +e
+          xcodebuild test -project PlayerTV.xcodeproj -scheme PlayerTVUI -destination "id=$IPHONE" \
+            -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO > logs/uitest.log 2>&1
+          rc=$?
+          kill $SERVER 2>/dev/null
+          xcrun simctl shutdown "$IPHONE" > /dev/null 2>&1 || true
+          grep -E "error:|Test Case|\*\* TEST|XCTAssert|failed" logs/uitest.log | tail -40
+          exit $rc
+
       - name: Device build (unsigned IPA)
         run: |
           if ! xcodebuild build -project PlayerTV.xcodeproj -scheme PlayerTV -configuration Release \

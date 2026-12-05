@@ -35,6 +35,13 @@ final class PlayerController: ObservableObject {
     private var autoNextArmed = false
     private var advancing = false
     private var queueIndex: Int?
+    // For the log: waits for the stream (stalls), end of the video.
+    private var stallStart: Date?
+    private var stallLogged = false
+    private var stallCount = 0
+    private var stallTotal: Double = 0
+    private var endLogged = false
+    private var lastSeekAt = Date.distantPast
 
     static let introEnd: Double = 90
 
@@ -76,10 +83,17 @@ final class PlayerController: ObservableObject {
         timer?.invalidate(); timer = nil
         hideTask?.cancel()
         saveProgress()
+        let stats = engine.statsSummary
         engine.stop()
         UIApplication.shared.isIdleTimerDisabled = false
         removeRemoteCommands()
-        AppLog.i("Lecteur", "Lecteur fermé à \(TimeText.clock(position))" + (duration > 0 ? " / \(TimeText.clock(duration))" : ""))
+        if stallLogged { stallCount += 1; stallTotal += stallStart.map { Date().timeIntervalSince($0) } ?? 0 }
+        var text = "Lecteur fermé à \(TimeText.clock(position))" + (duration > 0 ? " / \(TimeText.clock(duration))" : "")
+        text += stallCount == 0 ? " ; aucune coupure" : String(format: " ; %ld coupure(s), %.0f s d'attente au total", stallCount, stallTotal)
+        if let stats { text += " ; \(stats)" }
+        AppLog.i("Lecteur", text)
+        AppLog.i("Mémoire", RunMonitor.memorySummary())
+        RunMonitor.setPlaying(nil)
     }
 
     private func startCurrent() {
@@ -92,12 +106,16 @@ final class PlayerController: ObservableObject {
         buffering = true
         readyLogged = false
         startedAt = Date()
+        stallStart = nil
+        stallLogged = false
+        endLogged = false
         autoNextArmed = false
         pendingStart = model.resumePosition(item.id)
         engine.applyLanguagePreferences(audio: model.audioLang, subtitles: model.subsLang)
         engine.setRate(Float(speed))
         engine.start(url: url)
         AppLog.i("Lecteur", "Lecture avec \(engine.name) (\(Self.ext(of: item)))" + (pendingStart.map { ", reprise à \(TimeText.clock($0))" } ?? ""))
+        RunMonitor.setPlaying("« \(item.name) » (\(item.kind.rawValue), \(engine.name), \(Self.ext(of: item)))")
     }
 
     private func switchEngine(vlc: Bool, url: String? = nil) {
@@ -129,7 +147,15 @@ final class PlayerController: ObservableObject {
             AppLog.i("Lecteur", String(format: "Vidéo prête en %.1f s", Date().timeIntervalSince(startedAt)))
         }
         // A stream that never starts (no error reported, nothing after 25 s): try the other engine.
-        if !readyLogged && Date().timeIntervalSince(startedAt) > 25 { handleFailure() }
+        if !readyLogged && Date().timeIntervalSince(startedAt) > 25 {
+            AppLog.w("Lecteur", "\(e.name) : rien reçu en 25 s")
+            handleFailure()
+        }
+        if readyLogged { trackStalls(e) }
+        if !endLogged, !isLive, duration > 0, position >= duration - 1.5, !e.isPlaying, !e.isBuffering {
+            endLogged = true
+            AppLog.i("Lecteur", "Fin de la vidéo (\(TimeText.clock(duration)))")
+        }
         tick += 1
         if tick % 10 == 0 { saveProgress() }
         if tick % 4 == 0 { refreshTracks() }
@@ -140,6 +166,28 @@ final class PlayerController: ObservableObject {
             advancing = true
             AppLog.i("Lecteur", "Générique de fin : épisode suivant")
             goNext()
+        }
+    }
+
+    /// A wait for the stream of more than 1.5 s once the video has started: logged, with how long it lasted.
+    private func trackStalls(_ e: PlaybackEngine) {
+        if e.isBuffering && !e.isPlaying {
+            if stallStart == nil { stallStart = Date() }
+            if !stallLogged, let s = stallStart, Date().timeIntervalSince(s) >= 1.5 {
+                stallLogged = true
+                let afterSeek = s.timeIntervalSince(lastSeekAt) < 2
+                AppLog.w("Lecteur", (afterSeek ? "Chargement après un déplacement" : "Coupure : la vidéo attend le flux")
+                         + " à \(TimeText.clock(position)) (\(e.name))")
+            }
+        } else if let s = stallStart {
+            if stallLogged {
+                let d = Date().timeIntervalSince(s)
+                stallCount += 1
+                stallTotal += d
+                AppLog.i("Lecteur", String(format: "Lecture repartie après %.1f s d'attente", d))
+            }
+            stallStart = nil
+            stallLogged = false
         }
     }
 
@@ -188,6 +236,7 @@ final class PlayerController: ObservableObject {
 
     func seek(to t: Double) {
         let target = duration > 0 ? min(max(t, 0), duration - 1) : max(t, 0)
+        lastSeekAt = Date()
         engine.seek(to: target)
         position = target
         poke()
@@ -198,17 +247,19 @@ final class PlayerController: ObservableObject {
     func skipIntro() { seek(to: Self.introEnd) }
 
     func setSpeed(_ s: Double) {
+        AppLog.i("Lecteur", "Vitesse : x\(s)")
         speed = s
         model.speed = s
         engine.setRate(Float(s))
         poke()
     }
 
-    func goNext() { if let n = nextItem { open(n) } }
-    func goPrevious() { if let p = previousItem { open(p) } }
+    func goNext() { if let n = nextItem { AppLog.i("Lecteur", "Suivant ⏭"); open(n) } }
+    func goPrevious() { if let p = previousItem { AppLog.i("Lecteur", "Précédent ⏮"); open(p) } }
 
     private func open(_ next: MediaItem) {
         saveProgress()
+        if let stats = engine.statsSummary { AppLog.i("Lecteur", "Fin de « \(item.name) » : \(stats)") }
         engine.stop()
         model.recordOpen(next)
         item = next
@@ -230,10 +281,19 @@ final class PlayerController: ObservableObject {
         if s != subtitleOptions { subtitleOptions = s }
     }
 
-    func selectAudio(_ id: String) { engine.selectAudio(id); refreshTracks(); poke() }
-    func selectSubtitle(_ id: String?) { engine.selectSubtitle(id); refreshTracks(); poke() }
+    func selectAudio(_ id: String) {
+        AppLog.i("Lecteur", "Piste audio choisie : \(audioOptions.first { $0.id == id }?.name ?? id)")
+        engine.selectAudio(id); refreshTracks(); poke()
+    }
+    func selectSubtitle(_ id: String?) {
+        AppLog.i("Lecteur", "Sous-titres : \(id.flatMap { i in subtitleOptions.first { $0.id == i }?.name } ?? "aucun")")
+        engine.selectSubtitle(id); refreshTracks(); poke()
+    }
 
-    func startPiP() { engine.pipController?.startPictureInPicture() }
+    func startPiP() {
+        AppLog.i("Lecteur", "Image dans l'image demandée")
+        engine.pipController?.startPictureInPicture()
+    }
     var canPiP: Bool { engine.pipController != nil }
 
     /// Double tap on the video: left third −10 s, right third +10 s, middle play / pause.
@@ -251,19 +311,22 @@ final class PlayerController: ObservableObject {
 
     private func setupRemoteCommands() {
         let c = MPRemoteCommandCenter.shared()
-        func add(_ cmd: MPRemoteCommand, _ action: @escaping (PlayerController) -> Void) {
+        func add(_ cmd: MPRemoteCommand, _ label: String, _ action: @escaping (PlayerController) -> Void) {
             cmd.isEnabled = true
             let t = cmd.addTarget { [weak self] _ in
-                Task { @MainActor in if let self { action(self) } }
+                Task { @MainActor in
+                    AppLog.i("Lecteur", "Commande extérieure (écran verrouillé, centre de contrôle, écouteurs) : \(label)")
+                    if let self { action(self) }
+                }
                 return .success
             }
             commandTargets.append((cmd, t))
         }
-        add(c.playCommand) { $0.engine.play(); $0.isPlaying = true }
-        add(c.pauseCommand) { $0.engine.pause(); $0.isPlaying = false }
-        add(c.togglePlayPauseCommand) { $0.togglePlay() }
-        add(c.nextTrackCommand) { $0.goNext() }
-        add(c.previousTrackCommand) { $0.goPrevious() }
+        add(c.playCommand, "lecture") { $0.engine.play(); $0.isPlaying = true }
+        add(c.pauseCommand, "pause") { $0.engine.pause(); $0.isPlaying = false }
+        add(c.togglePlayPauseCommand, "lecture / pause") { $0.togglePlay() }
+        add(c.nextTrackCommand, "suivant") { $0.goNext() }
+        add(c.previousTrackCommand, "précédent") { $0.goPrevious() }
     }
 
     private func removeRemoteCommands() {

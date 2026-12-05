@@ -33,6 +33,12 @@ protocol PlaybackEngine: AnyObject {
     func selectAudio(_ id: String)
     func selectSubtitle(_ id: String?)
     func applyLanguagePreferences(audio: String, subtitles: String)
+    /// For the log, when the video closes: measured bitrate, stalls, lost frames (nil if the engine can't tell).
+    var statsSummary: String? { get }
+}
+
+extension PlaybackEngine {
+    var statsSummary: String? { nil }
 }
 
 enum Engines {
@@ -81,6 +87,7 @@ final class AVEngine: NSObject, PlaybackEngine {
     private var audioGroup: AVMediaSelectionGroup?
     private var textGroup: AVMediaSelectionGroup?
     private var pendingLanguages: (String, String)?
+    private var failObserver: NSObjectProtocol?
 
     var name: String { "AVPlayer" }
     var videoView: UIView { view }
@@ -105,12 +112,30 @@ final class AVEngine: NSObject, PlaybackEngine {
             if it.status == .failed {
                 self.hasFailed = true
                 if let e = it.error { AppLog.w("Lecteur", "AVPlayer : échec (\(AppLog.describe(e)))") }
+                if let ev = it.errorLog()?.events.last {
+                    AppLog.w("Lecteur", "AVPlayer : dernier incident du flux : \(ev.errorDomain) \(ev.errorStatusCode)")
+                }
             } else if it.status == .readyToPlay {
                 Task { await self.loadGroups(asset) }
             }
         }
+        if let old = failObserver { NotificationCenter.default.removeObserver(old) }
+        failObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemFailedToPlayToEndTime, object: item, queue: .main) { n in
+            let err = n.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
+            AppLog.w("Lecteur", "AVPlayer : flux coupé pendant la lecture (\(err.map(AppLog.describe) ?? "sans détail"))")
+        }
         player.replaceCurrentItem(with: item)
         player.play()
+    }
+
+    var statsSummary: String? {
+        guard let ev = player.currentItem?.accessLog()?.events.last else { return nil }
+        var parts: [String] = []
+        if ev.observedBitrate > 0 { parts.append(String(format: "débit mesuré %.1f Mb/s", ev.observedBitrate / 1_000_000)) }
+        if ev.indicatedBitrate > 0 { parts.append(String(format: "débit du flux %.1f Mb/s", ev.indicatedBitrate / 1_000_000)) }
+        if ev.numberOfStalls > 0 { parts.append("\(ev.numberOfStalls) blocage(s) vus par AVPlayer") }
+        if ev.numberOfDroppedVideoFrames > 0 { parts.append("\(ev.numberOfDroppedVideoFrames) image(s) perdue(s)") }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 
     private func loadGroups(_ asset: AVURLAsset) async {
@@ -144,6 +169,7 @@ final class AVEngine: NSObject, PlaybackEngine {
         player.pause()
         player.replaceCurrentItem(with: nil)
         statusObservation = nil
+        if let old = failObserver { NotificationCenter.default.removeObserver(old); failObserver = nil }
     }
 
     private func options(_ group: AVMediaSelectionGroup?) -> [TrackOption] {

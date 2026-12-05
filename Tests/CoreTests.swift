@@ -102,6 +102,66 @@ final class LogTests: XCTestCase {
         XCTAssertFalse(clean.contains("secret-demo"))
         XCTAssertFalse(clean.contains("a.b@"))
     }
+
+    func testLogIsInDocumentsJournal() {
+        // Documents/Journal is what the Files app and the PC's file sharing show.
+        XCTAssertEqual(AppLog.folder.lastPathComponent, "Journal")
+        XCTAssertEqual(AppLog.folder.deletingLastPathComponent().lastPathComponent, "Documents")
+    }
+
+    func testCrashLineIsWrittenAtOnceAndCleaned() throws {
+        let marker = "test-\(UUID().uuidString)"
+        AppLog.writeNow("E", "PLANTAGE", "\(marker) http://example.invalid:8080/live/x/y/1.ts 192.0.2.7")
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+        let url = AppLog.folder.appendingPathComponent("ptv-\(f.string(from: Date())).log")
+        let text = try String(contentsOf: url, encoding: .utf8)
+        let line = text.split(separator: "\n").first { $0.contains(marker) }.map(String.init)
+        XCTAssertNotNil(line, "la ligne est dans le fichier sans attendre la file du journal")
+        XCTAssertFalse(line?.contains("example.invalid") ?? true)
+        XCTAssertFalse(line?.contains("192.0.2.7") ?? true)
+        XCTAssertTrue(AppLog.shareables().contains(url))
+    }
+}
+
+/// How the previous run ended, as the next start writes it in the log.
+final class RunTests: XCTestCase {
+    private func state(_ phase: String, playing: String? = nil, warning: Double? = nil) -> RunState {
+        RunState(version: "1.2.0", started: 1_000, updated: 2_000, phase: phase, playing: playing, memoryWarning: warning)
+    }
+
+    func testFirstStartSaysNothing() {
+        XCTAssertNil(RunMonitor.verdict(previous: nil, signal: nil, exception: nil))
+    }
+
+    func testNormalAndBackgroundEndsAreNotAnomalies() {
+        XCTAssertEqual(RunMonitor.verdict(previous: state("ended"), signal: nil, exception: nil)?.anomaly, false)
+        let bg = RunMonitor.verdict(previous: state("background"), signal: "", exception: nil)
+        XCTAssertEqual(bg?.anomaly, false)
+        XCTAssertTrue(bg?.text.contains("arrière-plan") ?? false)
+    }
+
+    func testAbruptEndOnScreenIsAnAnomalyWithContext() {
+        let v = RunMonitor.verdict(previous: state("foreground", playing: "« Film » (movie, VLC, mkv)", warning: 1_950),
+                                   signal: nil, exception: nil)
+        XCTAssertEqual(v?.anomaly, true)
+        XCTAssertTrue(v?.text.contains("BRUTALEMENT") ?? false)
+        XCTAssertTrue(v?.text.contains("manque de mémoire") ?? false)
+        XCTAssertTrue(v?.text.contains("« Film »") ?? false)
+    }
+
+    func testCrashesComeFirst() {
+        let s = RunMonitor.verdict(previous: state("background"), signal: "SIGSEGV : accès mémoire invalide", exception: nil)
+        XCTAssertEqual(s?.anomaly, true)
+        XCTAssertTrue(s?.text.contains("SIGSEGV") ?? false)
+        let e = RunMonitor.verdict(previous: nil, signal: "SIGABRT : arrêt", exception: "NSRangeException : index 3 beyond bounds")
+        XCTAssertEqual(e?.anomaly, true)
+        XCTAssertTrue(e?.text.contains("NSRangeException") ?? false)
+    }
+
+    func testMemorySummaryIsReadable() {
+        XCTAssertTrue(RunMonitor.memorySummary().contains("Mo"))
+        XCTAssertFalse(RunMonitor.deviceModel.isEmpty)
+    }
 }
 
 final class RulesTests: XCTestCase {

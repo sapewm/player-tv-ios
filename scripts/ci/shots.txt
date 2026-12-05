@@ -8,6 +8,7 @@
 06-fiche-serie|-PTDemoHost http://127.0.0.1:8099 -PTScreen seriesdetail -PTLang fr -PTAmbiance night|9|
 07-lecture|-PTDemoHost http://127.0.0.1:8099 -PTScreen player -PTLang fr -PTAmbiance night|12|
 07b-lecture-mkv-vlc|-PTDemoHost http://127.0.0.1:8099 -PTScreen moviemkv -PTLang fr -PTAmbiance night|14|
+07c-reprise-episode-suivant|-PTDemoHost http://127.0.0.1:8099 -PTScreen seriesplayer -PTSeedProgress ep:800111@170@360 -PTLang fr -PTAmbiance night|30|
 08-favoris|-PTDemoHost http://127.0.0.1:8099 -PTScreen favorites -PTLang fr -PTAmbiance night|5|
 09-reglages|-PTDemoHost http://127.0.0.1:8099 -PTScreen settings -PTLang fr -PTAmbiance night|6|
 10-jour|-PTDemoHost http://127.0.0.1:8099 -PTScreen movies -PTLang fr -PTAmbiance day|7|
@@ -15,3 +16,7 @@
 12-arabe-reglages|-PTDemoHost http://127.0.0.1:8099 -PTScreen settings -PTLang ar -PTAmbiance night|6|
 # Big catalogue (70 000 films, BIG=1 server on port 8098): load time and smoothness, read in the app log.
 13-gros-catalogue|-PTReset YES -PTDemoHost http://127.0.0.1:8098 -PTScreen movies -PTLang fr -PTAmbiance night|20|
+14-gros-catalogue-copie-locale|-PTDemoHost http://127.0.0.1:8098 -PTScreen movies -PTLang fr -PTAmbiance night|10|
+# M3U playlist profile (get.php of the fake server).
+15-m3u-direct|-PTReset YES -PTDemoM3U http://127.0.0.1:8099/get.php?username=demo&password=demo -PTScreen live -PTLang fr -PTAmbiance night|8|
+16-m3u-films|-PTScreen movies -PTLang fr -PTAmbiance night|6|

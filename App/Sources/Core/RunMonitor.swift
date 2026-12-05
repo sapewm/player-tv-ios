@@ -328,7 +328,7 @@ final class DiagnosticsReceiver: NSObject, MXMetricManagerSubscriber {
                 AppLog.w("iOS", String(format: "Rapport d'iOS : processeur trop utilisé (%.0f s de calcul)", s))
             }
             for d in p.diskWriteExceptionDiagnostics ?? [] {
-                let mb = d.writesCaused.converted(to: .megabytes).value
+                let mb = d.totalWritesCaused.converted(to: .megabytes).value
                 AppLog.w("iOS", String(format: "Rapport d'iOS : trop d'écritures sur le disque (%.0f Mo)", mb))
             }
             if #available(iOS 16.0, *) {

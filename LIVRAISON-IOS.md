@@ -199,7 +199,9 @@ exécute le vrai code du Worker, faux serveur Xtream ; captures dans `C:\TV\iptv
   (xtream, nom « Maison ») » suivi de « Profil actif : Xtream — serveur …, utilisateur demo, mot de passe demo
   (nom « Maison ») », puis « Relais : boîte vidée ».
 - **Identifiants faux** : formulaire pré-rempli (nom, serveur, utilisateur) avec « Identifiants refusés ou
-  playlist vide. », code toujours affiché (captures `relais-3…` et `iphone-52…`) ; le même corps n'est pas
+  playlist vide. », code toujours affiché ; le mot de passe pré-rempli se voit (••••) sur les captures simctl
+  `iphone-52…` et `ipad-52…`, mais le champ paraît vide sur la capture XCUITest `relais-3…` (cause non
+  vérifiée, aucun test ne lit ce champ) ; le même corps n'est pas
   retraité aux interrogations suivantes (2 « profil reçu » pour 2 corps envoyés).
 - **Corps scellé avec un autre code** : ignoré, une seule ligne « Relais : profil illisible (HMAC), ignoré ».
 - **Réglages** : « Recevoir un profil » avec compte à rebours et « Arrêter » ; question « Ajouter le profil
@@ -210,7 +212,10 @@ exécute le vrai code du Worker, faux serveur Xtream ; captures dans `C:\TV\iptv
   v1.3, journal « Activation à distance désactivée (pas d'adresse de relais) ». L'IPA de la CI contient
   `PTRelayURL` vide (version 1.4.0 (7)), vérifié par la CI.
 - Rythme mesuré dans le journal du relais : **10 s** d'écart médian entre deux GET d'une même boîte.
-- Captures FR / AR / EN (jour), iPhone et iPad.
+- Captures toutes ouvertes et regardées (28) : iPhone en français, arabe (`50b`, `55b`) et anglais jour (`50c`) ;
+  iPad en français seulement. Défaut visible : dans les Réglages ouverts sur la section « Activation à
+  distance », son titre passe en partie sous la barre de navigation (iPhone `54`, `54b`, `55`, `relais-5/6` ;
+  iPad `54`, `54b`, `55`), cosmétique.
 
 **Vérifié en v1.3** (journaux de l'appli et captures des simulateurs, faux serveur local) :
 - **Téléchargements** : fenêtre de confirmation (taille, temps estimé, place libre) ; **1 Mo/s mesuré à
@@ -302,8 +307,15 @@ exécute le vrai code du Worker, faux serveur Xtream ; captures dans `C:\TV\iptv
   arrière-plan, le passage à 60 s après 10 min réelles : codés, pas vus en vrai (la cadence est vérifiée par
   un test unitaire, l'arrêt par la capture à heure raccourcie).
 - **Oui suivi d'un refus du serveur** (formulaire pré-rempli depuis les Réglages) : codé, pas testé.
-- **Erreurs réseau vers le relais** (10, 20, 40, 60 s) : vues une fois par hasard au run 47547388441 (« erreur
-  réseau … -1001 (nouvel essai dans 10 s) » puis « joignable à nouveau »), pas provoquées par un test.
+- **Erreurs réseau vers le relais** (10, 20, 40, 60 s) : jamais provoquées par un test. Vues par hasard au
+  démarrage du simulateur : run 47547388441 (« -1001 … nouvel essai dans 10 s » puis « joignable à nouveau ») et
+  run 47554136110, journal des captures iPad (« nouvel essai dans 10 s », puis « dans 20 s », puis « joignable
+  à nouveau »). Le 40 s et le 60 s n'ont pas été vus.
+- **Bout en bout sur iPad** : seulement des captures (les tests UI du relais tournent sur l'iPhone). Le profil
+  M3U reçu sur l'écran de connexion n'est pas testé (seulement depuis les Réglages).
+- **Cas limite repéré à la relecture du code, non corrigé ni testé** : si l'on supprime le dernier profil pendant « Recevoir un profil »,
+  l'écran de connexion ne commence à interroger qu'après la fin des 3 min de réception, et un profil reçu
+  pendant ce temps attend une question qui ne s'affiche pas sur cet écran.
 
 **v1.3, à essayer sur ton iPhone :**
 - **Photos** : l'accès complet (album « Player TV », suppression depuis l'appli). Sur le simulateur, seul

@@ -16,7 +16,9 @@
 - Run 47554136110 **vert** sur b1fc02d : 48 tests unitaires, 4 tests RelayUITests (profil actif
   11,5 s après l'envoi, /__boxes vide), check_relay.py OK, IPA 1.4.0 (7) avec PTRelayURL vide. testFilmGestures
   (v1.3, étape non bloquante) a échoué une fois sur le cadenas, réussi au run précédent : instable, sans lien.
-- Captures v1.4 revues et copiées dans `captures/v1.4/` (28). LIVRAISON-IOS.md à jour.
+- Captures v1.4 (28) toutes ouvertes et regardées, copiées dans `captures/v1.4/`. LIVRAISON-IOS.md à jour
+  (mot de passe vide sur la capture XCUITest relais-3, titre de section sous la barre, cas limite « dernier
+  profil supprimé pendant la réception » non corrigé).
 - Reste : créer le relais (Cloudflare), puis la variable du dépôt RELAY_URL, tag v1.4 et Release.
 
 

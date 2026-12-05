@@ -52,38 +52,42 @@ final class GestureUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
     }
 
-    /// Film (VLC, .mkv): hold right (x2), hold left (rewind), slide right side (brightness), left side (volume),
-    /// pinch, padlock.
+    /// Episode (6 min HLS stream, so the video does not end during the test): hold right (x2), hold left
+    /// (rewind), slide right side (brightness), left side (volume), pinch, edge, padlock. The « [Geste] » lines of
+    /// the app log prove which action each touch reached; x2 / rewind with VLC are in the film log of run 5.
     func testFilmGestures() {
-        let app = launch("moviemkv")
+        let app = launch("seriesplayer")
         let gestures = app.otherElements["player-gestures"]
         XCTAssertTrue(gestures.waitForExistence(timeout: 40), "lecteur ouvert")
-        sleep(10)   // playing, controls hidden (-PTHideControls)
+        sleep(8)   // playing, controls hidden (-PTHideControls)
+        func still(_ step: String) { XCTAssertTrue(gestures.exists, "lecteur toujours ouvert après : \(step)") }
         at(app, 0.8, 0.5).press(forDuration: 2.5)
-        sleep(1)
+        sleep(1); still("maintien à droite")
         at(app, 0.2, 0.5).press(forDuration: 2.5)
-        sleep(1)
-        at(app, 0.8, 0.7).press(forDuration: 0.05, thenDragTo: at(app, 0.8, 0.25))
-        sleep(1)
+        sleep(1); still("maintien à gauche")
+        at(app, 0.8, 0.7).press(forDuration: 0.05, thenDragTo: at(app, 0.8, 0.3))
+        sleep(1); still("glisser à droite")
         at(app, 0.2, 0.7).press(forDuration: 0.05, thenDragTo: at(app, 0.2, 0.3))
-        sleep(1)
+        sleep(1); still("glisser à gauche")
         gestures.pinch(withScale: 2.0, velocity: 1.5)
-        sleep(1)
+        sleep(1); still("pincer (écarter)")
         gestures.pinch(withScale: 0.4, velocity: -1.5)
-        sleep(1)
+        sleep(1); still("pincer (resserrer)")
         // Edge: a hold that starts on the left edge does nothing (no rewind line expected for it in the log).
         at(app, 0.005, 0.5).press(forDuration: 1.5)
-        sleep(1)
+        sleep(1); still("bord gauche")
         // Padlock: controls, lock, a touch does nothing, long press on the padlock unlocks.
-        at(app, 0.5, 0.15).tap()
         let lock = app.buttons["lock"]
+        if !lock.exists { at(app, 0.5, 0.5).tap() }
+        if !lock.waitForExistence(timeout: 3) { at(app, 0.5, 0.5).tap() }
         XCTAssertTrue(lock.waitForExistence(timeout: 5), "bouton cadenas")
+        guard lock.exists else { print(app.debugDescription); return }
         lock.tap()
         let unlock = app.otherElements["unlock"].exists ? app.otherElements["unlock"] : app.buttons["unlock"]
         XCTAssertTrue(unlock.waitForExistence(timeout: 5), "écran verrouillé")
         at(app, 0.5, 0.5).tap()
         sleep(1)
-        XCTAssertFalse(app.buttons["Retour"].exists, "verrouillé : un toucher n'affiche pas les commandes")
+        XCTAssertFalse(app.buttons["lock"].exists, "verrouillé : un toucher n'affiche pas les commandes")
         unlock.press(forDuration: 1.5)
         sleep(1)
         XCTAssertFalse(unlock.exists, "appui long sur le cadenas : déverrouillé")

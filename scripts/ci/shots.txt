@@ -20,13 +20,13 @@
 # M3U playlist profile (get.php of the fake server).
 15-m3u-direct|-PTReset YES -PTDemoM3U http://127.0.0.1:8099/get.php?username=demo&password=demo -PTScreen live -PTLang fr -PTAmbiance night|8|
 16-m3u-films|-PTScreen movies -PTLang fr -PTAmbiance night|6|
-# --- v1.3 ---
+# --- v1.3 --- (-PTReset: back to the Xtream profile of the fake server after the M3U lines above; on the iPad, line 24 is the first one)
 # Player: states a finger gives (-PTPlayerDemo); the real touches are in the UI test (log « [Geste] »).
-20-geste-x2|-PTDemoHost http://127.0.0.1:8099 -PTScreen moviemkv -PTPlayerDemo x2 -PTLang fr -PTAmbiance night|12|iphone
+20-geste-x2|-PTReset YES -PTDemoHost http://127.0.0.1:8099 -PTScreen moviemkv -PTPlayerDemo x2 -PTLang fr -PTAmbiance night|12|iphone
 21-geste-recul|-PTDemoHost http://127.0.0.1:8099 -PTScreen moviemkv -PTPlayerDemo rewind -PTLang fr -PTAmbiance night|12|iphone
 22-jauge-luminosite|-PTDemoHost http://127.0.0.1:8099 -PTScreen moviemkv -PTPlayerDemo gauge -PTLang fr -PTAmbiance night|11|iphone
 23-zapping-bandeau|-PTDemoHost http://127.0.0.1:8099 -PTScreen player -PTPlayerDemo zap -PTLang fr -PTAmbiance night|8|iphone
-24-chaine-precedente-guide|-PTDemoHost http://127.0.0.1:8099 -PTScreen player -PTPlayerDemo prev -PTLang fr -PTAmbiance night|14|
+24-chaine-precedente-guide|-PTReset YES -PTDemoHost http://127.0.0.1:8099 -PTScreen player -PTPlayerDemo prev -PTLang fr -PTAmbiance night|14|
 25-format-remplir|-PTDemoHost http://127.0.0.1:8099 -PTScreen moviemkv -PTPlayerDemo fill -PTLang fr -PTAmbiance night|11|iphone
 26-format-4-3|-PTDemoHost http://127.0.0.1:8099 -PTScreen moviemkv -PTPlayerDemo 4:3 -PTLang fr -PTAmbiance night|11|iphone
 27-cadenas|-PTDemoHost http://127.0.0.1:8099 -PTScreen moviemkv -PTPlayerDemo lock -PTLang fr -PTAmbiance night|8|iphone

@@ -95,8 +95,8 @@ final class ThrottleTests: XCTestCase {
         let part = FileManager.default.temporaryDirectory.appendingPathComponent("throttle-\(UUID().uuidString).part")
         defer { try? FileManager.default.removeItem(at: part) }
 
-        // 1) 2 Mo/s for 3 s: about 6 Mo, not the whole 12 Mo file.
-        let rate = 2_000_000.0
+        // 1) 1 Mo/s for 5 s: about 5 to 6 Mo (pieces of 2 s), not the whole 12 Mo file.
+        let rate = 1_000_000.0
         let f1 = ThrottledFetcher(url: url, offset: 0, part: part, rate: rate, allowExpensive: true)
         let gotResponse = expectation(description: "réponse")
         let box = Box()
@@ -106,14 +106,15 @@ final class ThrottleTests: XCTestCase {
         let t0 = Date()
         f1.start()
         await fulfillment(of: [gotResponse], timeout: 10)
-        try await Task.sleep(nanoseconds: 3_000_000_000)
+        try await Task.sleep(nanoseconds: 5_000_000_000)
         f1.stop()
         try await Task.sleep(nanoseconds: 300_000_000)
         let secs = Date().timeIntervalSince(t0)
         let size1 = DownloadManager.fileSize(part)
         let measured = Double(size1) / secs
-        print(String(format: "Débit limité à 2 Mo/s : %lld octets en %.2f s = %.2f Mo/s (total annoncé %lld)", size1, secs, measured / 1e6, box.total))
-        XCTAssertEqual(box.status, 200)
+        print(String(format: "Débit limité à 1 Mo/s : %lld octets en %.2f s = %.2f Mo/s (total annoncé %lld)", size1, secs, measured / 1e6, box.total))
+        XCTAssertEqual(box.status, 206, "demandé par morceaux (HTTP Range)")
+        XCTAssertFalse(box.range, "départ à 0 : pas une reprise")
         XCTAssertGreaterThan(box.total, 10_000_000, "fichier rembourré à 12 Mo par le faux serveur")
         XCTAssertFalse(box.finished, "arrêté avant la fin")
         XCTAssertGreaterThan(measured, rate * 0.6)
@@ -226,7 +227,7 @@ final class PlayerRulesTests: XCTestCase {
 }
 
 /// The VLC player accepts the subtitle-style options (an unknown option must not stop the playback).
-final class VLCOptionsTests: XCTestCase {
+final class VLCZOptionsTests: XCTestCase {   // runs after VLCPlaybackTests
     @MainActor func testPlayerWithSubtitleOptionsPlays() throws {
         for size in 0...3 {
             XCTAssertFalse(Engines.vlcOptions(size: size, background: 2).isEmpty)

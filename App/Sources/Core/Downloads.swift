@@ -989,7 +989,11 @@ final class BackgroundDownloadDelegate: NSObject, URLSessionDownloadDelegate {
     }
 }
 
-/// A foreground transfer read no faster than `rate` bytes / s, appended to a part file (Range resume).
+/// A foreground transfer at no more than `rate` bytes / s, appended to a part file.
+/// The file is asked in pieces of about 2 s (HTTP Range « bytes=a-b »), one after the other on the same
+/// connection, with a pause between them: the server itself never sends faster than the limit (a single
+/// request read slowly does not work: iOS reads the whole answer into memory as fast as the network allows).
+/// A server that ignores Range sends the whole file in one answer: it is then read with pauses (best effort).
 /// Every callback runs on its own serial queue.
 final class ThrottledFetcher: NSObject, URLSessionDataDelegate {
     var onResponse: ((Int, Int64, Bool) -> Void)?
@@ -1006,13 +1010,23 @@ final class ThrottledFetcher: NSObject, URLSessionDataDelegate {
     private var task: URLSessionDataTask?
     private var handle: FileHandle?
     private var received: Int64 = 0
+    private var total: Int64 = 0
+    private var chunkStart = Date()
+    private var chunkFrom: Int64 = 0
+    private var chunkAsked: Int64 = 0
+    private var responded = false
+    private var continuous = false      // Range ignored: the whole file in one answer
     private var windowStart = Date()
     private var windowBytes: Int64 = 0
     private var lastReport = Date.distantPast
     private var stopped = false
+    private var finished = false
     private var failStatus: Int?
     private var writeError: String?
     private var gotBytes = false
+
+    /// Bytes asked per request: about 2 s at the limit (at least 256 Ko).
+    var chunkSize: Int64 { Int64(max(rate * 2, 262_144)) }
 
     init(url: URL, offset: Int64, part: URL, rate: Double, allowExpensive: Bool) {
         self.url = url
@@ -1029,23 +1043,26 @@ final class ThrottledFetcher: NSObject, URLSessionDataDelegate {
         c.timeoutIntervalForResource = 7 * 24 * 3600
         c.requestCachePolicy = .reloadIgnoringLocalCacheData
         c.urlCache = nil
+        c.httpMaximumConnectionsPerHost = 1
         let q = OperationQueue()
         q.maxConcurrentOperationCount = 1
         q.underlyingQueue = queue
-        let s = URLSession(configuration: c, delegate: self, delegateQueue: q)
-        var req = URLRequest(url: url)
-        req.setValue(Net.userAgent, forHTTPHeaderField: "User-Agent")
-        if offset > 0 { req.setValue("bytes=\(offset)-", forHTTPHeaderField: "Range") }
-        req.allowsExpensiveNetworkAccess = allowExpensive
-        req.allowsConstrainedNetworkAccess = allowExpensive
-        received = offset
-        let t = s.dataTask(with: req)
-        session = s
-        task = t
+        session = URLSession(configuration: c, delegate: self, delegateQueue: q)
         queue.async {
-            self.windowStart = Date()
-            self.windowBytes = 0
-            t.resume()
+            self.received = self.offset
+            let fm = FileManager.default
+            if !fm.fileExists(atPath: self.part.path) { fm.createFile(atPath: self.part.path, contents: nil) }
+            do {
+                let h = try FileHandle(forWritingTo: self.part)
+                try h.truncate(atOffset: UInt64(self.offset))
+                try h.seekToEnd()
+                self.handle = h
+            } catch {
+                self.writeError = "fichier inaccessible (\(AppLog.describe(error)))"
+                self.finish()
+                return
+            }
+            self.requestNext()
         }
     }
 
@@ -1060,6 +1077,22 @@ final class ThrottledFetcher: NSObject, URLSessionDataDelegate {
         }
     }
 
+    private func requestNext() {
+        guard !stopped, let session else { return }
+        var req = URLRequest(url: url)
+        req.setValue(Net.userAgent, forHTTPHeaderField: "User-Agent")
+        chunkFrom = received
+        chunkAsked = chunkSize
+        if total > 0 { chunkAsked = min(chunkAsked, total - received) }
+        req.setValue("bytes=\(received)-\(received + chunkAsked - 1)", forHTTPHeaderField: "Range")
+        req.allowsExpensiveNetworkAccess = allowExpensive
+        req.allowsConstrainedNetworkAccess = allowExpensive
+        chunkStart = Date()
+        let t = session.dataTask(with: req)
+        task = t
+        t.resume()
+    }
+
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
                     completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
         let http = response as? HTTPURLResponse
@@ -1069,33 +1102,24 @@ final class ThrottledFetcher: NSObject, URLSessionDataDelegate {
             completionHandler(.cancel)
             return
         }
-        let fm = FileManager.default
-        if status == 200 && offset > 0 {
-            // The server ignored Range: start the file again.
-            try? fm.removeItem(at: part)
-            offset = 0
-            received = 0
-        }
-        if !fm.fileExists(atPath: part.path) { fm.createFile(atPath: part.path, contents: nil) }
-        do {
-            let h = try FileHandle(forWritingTo: part)
-            try h.truncate(atOffset: UInt64(offset))
-            try h.seekToEnd()
-            handle = h
-        } catch {
-            writeError = "fichier inaccessible (\(AppLog.describe(error)))"
-            completionHandler(.cancel)
-            return
-        }
-        var total: Int64 = 0
-        if status == 206 {
+        if status == 200 {
+            // The server ignored Range: the whole file comes in this answer, from the start.
+            continuous = true
+            if received > 0 {
+                received = 0
+                offset = 0
+                do { try handle?.truncate(atOffset: 0) } catch {}
+            }
+            total = response.expectedContentLength > 0 ? response.expectedContentLength : 0
+            windowStart = Date()
+            windowBytes = 0
+        } else if total <= 0 {
             total = DownloadManager.totalFromContentRange(http?.value(forHTTPHeaderField: "Content-Range")) ?? 0
-        } else if response.expectedContentLength > 0 {
-            total = response.expectedContentLength
         }
-        onResponse?(status, total, status == 206)
-        windowStart = Date()
-        windowBytes = 0
+        if !responded {
+            responded = true
+            onResponse?(status, total, status == 206 && offset > 0)
+        }
         completionHandler(.allow)
     }
 
@@ -1110,35 +1134,48 @@ final class ThrottledFetcher: NSObject, URLSessionDataDelegate {
         }
         gotBytes = true
         received += Int64(data.count)
-        windowBytes += Int64(data.count)
         let now = Date()
         if now.timeIntervalSince(lastReport) >= 0.5 {
             lastReport = now
             onProgress?(received)
         }
-        // Speed limit: when ahead of the allowed bytes, stop reading for a while (the socket fills, the server waits).
-        let elapsed = now.timeIntervalSince(windowStart)
+        guard continuous else { return }
+        // Range ignored: the reading is slowed down here (the server may still send faster, iOS buffering it).
+        windowBytes += Int64(data.count)
         let due = Double(windowBytes) / rate
-        if elapsed > due + 2 {
-            windowStart = now   // the network was slower than the limit: no catching up in a burst
-            windowBytes = 0
-        } else if due - elapsed > 0.02 {
-            dataTask.suspend()
-            queue.asyncAfter(deadline: .now() + (due - elapsed)) { [weak self] in
-                guard let self, !self.stopped else { return }
-                dataTask.resume()
-            }
-        }
+        let elapsed = now.timeIntervalSince(windowStart)
+        if due - elapsed > 0.02 { Thread.sleep(forTimeInterval: min(due - elapsed, 2)) }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        guard !stopped else { return }
+        if failStatus == 416, total > 0, received >= total {
+            failStatus = nil   // asked past the end: everything is there
+        } else if failStatus != nil || writeError != nil || error != nil {
+            finish(error)
+            return
+        }
+        let gotThisChunk = received - chunkFrom
+        let more = !continuous && (total > 0 ? received < total : gotThisChunk >= chunkAsked)
+        if more && gotThisChunk > 0 {
+            // Next piece once the time this one is worth at the limit has passed.
+            let wait = Double(gotThisChunk) / rate - Date().timeIntervalSince(chunkStart)
+            queue.asyncAfter(deadline: .now() + max(wait, 0)) { [weak self] in self?.requestNext() }
+            return
+        }
+        finish(nil)
+    }
+
+    private func finish(_ error: Error? = nil) {
+        guard !finished else { return }
+        finished = true
         try? handle?.close()
         handle = nil
-        session.finishTasksAndInvalidate()
+        session?.finishTasksAndInvalidate()
         guard !stopped else { return }
         onProgress?(received)
         if let s = failStatus {
-            onFinish?("le serveur refuse : HTTP \(s) (\(url.absoluteString))", false)
+            onFinish?("le serveur refuse : HTTP \(s) (\(url.absoluteString))", gotBytes)
         } else if let w = writeError {
             onFinish?(w, gotBytes)
         } else if let error {

@@ -265,8 +265,19 @@ final class VLCEngine: NSObject, PlaybackEngine {
     var videoView: UIView { view }
     var pipController: AVPictureInPictureController? { nil }
 
+    /// One libVLC instance per set of options, created once and kept: creating and destroying a libVLC
+    /// instance for every channel would be slow, and a destroyed instance can block the next one.
+    private static var libraries: [[String]: VLCLibrary] = [:]
+
+    static func library(_ options: [String]) -> VLCLibrary {
+        if let l = libraries[options] { return l }
+        let l = VLCLibrary(options: options)
+        libraries[options] = l
+        return l
+    }
+
     init(options: [String] = []) {
-        player = options.isEmpty ? VLCMediaPlayer() : VLCMediaPlayer(options: options)
+        player = options.isEmpty ? VLCMediaPlayer() : VLCMediaPlayer(library: Self.library(options))
         super.init()
         view.backgroundColor = .black
         player.drawable = view

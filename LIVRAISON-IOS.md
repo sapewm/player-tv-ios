@@ -239,7 +239,13 @@ serveur n'a jamais été contacté.
 
 **v1.3, à essayer sur ton iPhone :**
 - **Photos** : l'accès complet (album « Player TV », suppression depuis l'appli). Sur le simulateur, seul
-  l'accès « ajout seul » a pu être donné : la vidéo y est ajoutée sans l'album.
+  l'accès « ajout seul » a pu être donné : la vidéo y est ajoutée sans l'album. Pas vus non plus : la
+  **lecture hors connexion d'un .mp4 rangé dans Photos** (elle demande l'accès complet) et la suppression d'une
+  vidéo de Photos depuis l'appli (iOS demande de confirmer).
+- **Jamais touchés par les tests** (le code est là) : boutons Supprimer, Annuler et Réessayer de Téléchargés,
+  saisie du code PIN, arrêt par la minuterie et « Continuer », minuterie « fin de l'épisode », Wi-Fi seulement,
+  luminosité remise en sortant du lecteur, reprise à la position après une coupure d'un film, « Lecture
+  impossible » après 5 essais.
 - **« Illimitée » appli fermée** (session d'arrière-plan d'iOS) : sur le simulateur elle échoue tout de suite
   (« unknown error ») ; l'appli repart alors au premier plan, sans limite. Sur l'iPhone : lancer un
   téléchargement en Illimitée, fermer l'appli, vérifier qu'il avance.

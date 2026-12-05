@@ -188,7 +188,7 @@ un **faux serveur Xtream** monté pour l'occasion : chaînes, films et séries i
 serveur n'a jamais été contacté.
 
 **Vérifié en v1.4** (run CI 47554136110 vert sur la branche `v14` ; relais local `tools/relay/local.mjs` qui
-exécute le vrai code du Worker, faux serveur Xtream ; captures dans `C:\TV\iptv-ios\captures1.4\`) :
+exécute le vrai code du Worker, faux serveur Xtream ; captures dans `C:\TV\iptv-ios\captures\v1.4\`) :
 - **Cryptographie** : 11 tests unitaires `RelayTests` réussis. Clés, identifiant de boîte et corps scellé
   identiques **octet pour octet** aux vecteurs de `tools/relay/vectors.json` (régénérés par `relay.mjs` dans la
   CI et comparés) ; ouverture ; code faux et corps modifié refusés par le HMAC ; normalisation de la saisie ;

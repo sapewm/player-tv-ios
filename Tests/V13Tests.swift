@@ -74,8 +74,14 @@ final class DownloadRulesTests: XCTestCase {
         XCTAssertTrue(DownloadManager.languageMatches(code: code, tag: nil, want: "fr"), "langue gardée : \(code ?? "?")")
         let d = try await asset.load(.duration).seconds
         XCTAssertGreaterThan(d, 5)
-        // Auto (no language chosen) or a missing language: the file is kept whole.
-        if case .rewritten = await DownloadManager.keepOneAudio(tmp, lang: "") { XCTFail("Auto : rien à réécrire") }
+        // Auto (no language chosen): the file's default track is kept (the first enabled one, French here).
+        let auto = await DownloadManager.keepOneAudio(tmp, lang: "")
+        guard case .rewritten(let out2, let note2) = auto else { return XCTFail("Auto : pas réécrit : \(auto)") }
+        defer { try? FileManager.default.removeItem(at: out2) }
+        print("Réécriture (Auto) : \(note2)")
+        let audio2 = try await AVURLAsset(url: out2).loadTracks(withMediaType: .audio)
+        XCTAssertEqual(audio2.count, 1, "Auto : une seule langue audio")
+        // A language the file does not have: kept whole.
         if case .rewritten = await DownloadManager.keepOneAudio(tmp, lang: "de") { XCTFail("pas d'allemand : fichier entier") }
     }
 }

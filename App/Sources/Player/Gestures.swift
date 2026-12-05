@@ -174,7 +174,7 @@ final class GestureView: UIView, UIGestureRecognizerDelegate {
             case .zap:
                 if g.state == .ended && abs(t.x) > 70 { ctl.zap(t.x < 0 ? 1 : -1) }
             case .none:
-                break
+                ctl.logGesture("Glisser horizontal : sans effet hors direct (\(Int(t.x)), \(Int(t.y)) pt)")
             }
             slide = .none
         default:
@@ -185,6 +185,7 @@ final class GestureView: UIView, UIGestureRecognizerDelegate {
     @objc private func onPinch(_ g: UIPinchGestureRecognizer) {
         guard g.state == .ended, let ctl else { return }
         if g.scale > 1.15 { ctl.pinch(out: true) } else if g.scale < 0.87 { ctl.pinch(out: false) }
+        else { ctl.logGesture(String(format: "Pincer trop léger (x%.2f) : sans effet", g.scale)) }
     }
 
     // MARK: volume

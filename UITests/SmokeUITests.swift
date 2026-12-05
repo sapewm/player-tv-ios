@@ -69,6 +69,13 @@ final class GestureUITests: XCTestCase {
         sleep(1); still("glisser à droite")
         at(app, 0.2, 0.7).press(forDuration: 0.05, thenDragTo: at(app, 0.2, 0.3))
         sleep(1); still("glisser à gauche")
+        // The same two slides through the gesture view's own coordinates, slowly (the log says which variant
+        // reached the app: XCUITest coordinates in landscape are not always those of the screen).
+        let g = { (x: CGFloat, y: CGFloat) in gestures.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+        g(0.8, 0.7).press(forDuration: 0.05, thenDragTo: g(0.8, 0.3), withVelocity: .slow, thenHoldForDuration: 0)
+        sleep(1); still("glisser à droite (2)")
+        g(0.2, 0.7).press(forDuration: 0.05, thenDragTo: g(0.2, 0.3), withVelocity: .slow, thenHoldForDuration: 0)
+        sleep(1); still("glisser à gauche (2)")
         gestures.pinch(withScale: 2.0, velocity: 1.5)
         sleep(1); still("pincer (écarter)")
         gestures.pinch(withScale: 0.4, velocity: -1.5)

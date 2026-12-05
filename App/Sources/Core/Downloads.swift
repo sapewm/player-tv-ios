@@ -116,6 +116,11 @@ final class DownloadManager: NSObject, ObservableObject {
     private var fetcher: ThrottledFetcher?
     private var bgTask: URLSessionDownloadTask?
     private var bgBase: Int64 = 0
+    /// The background session failed without a reason (« unknown error »): the unlimited downloads of this run go
+    /// through the foreground transfer, with no speed limit, instead.
+    private var bgFallback = false
+    /// The transfer of the current item goes through the foreground fetcher (limited speed, or the fallback above).
+    var foregroundMode: Bool { speedLimit > 0 || bgFallback }
     private var transferStart = Date()
     private var transferStartBytes: Int64 = 0
     private var networkPlayback = 0
@@ -334,7 +339,7 @@ final class DownloadManager: NSObject, ObservableObject {
         if networkPlayback > 0 { setWaiting(i, "playback"); return }
         if !online { setWaiting(i, "offline"); return }
         if wifiOnly && expensive { setWaiting(i, "wifi"); return }
-        if speedLimit > 0 && UIApplication.shared.applicationState == .background { setWaiting(i, "app"); return }
+        if foregroundMode && UIApplication.shared.applicationState == .background { setWaiting(i, "app"); return }
         start(i)
     }
 
@@ -385,10 +390,12 @@ final class DownloadManager: NSObject, ObservableObject {
         speed = 0
         AppLog.i("Téléchargement", "Début : « \(d.name) » — \(d.url) — taille \(d.total > 0 ? Self.mb(d.total) : "inconnue"), "
                  + "vitesse max \(Self.speedLog(speedLimit))" + (offset > 0 ? ", reprise à \(Self.mb(offset)) (HTTP Range)" : "")
-                 + ", essai \(d.attempts + 1)" + (speedLimit > 0 ? " (appli ouverte, écran allumé)" : " (session d'arrière-plan d'iOS)"))
-        if speedLimit > 0 {
+                 + ", essai \(d.attempts + 1)" + (foregroundMode ? " (appli ouverte, écran allumé)" : " (session d'arrière-plan d'iOS)"))
+        if foregroundMode {
             try? FileManager.default.removeItem(at: Self.resumeURL(d.id))
-            let f = ThrottledFetcher(url: url, offset: offset, part: part, rate: Double(speedLimit) * 1_000_000, allowExpensive: !wifiOnly)
+            // 0 (fallback of the unlimited speed): 1 Go/s, i.e. no real limit.
+            let rate = speedLimit > 0 ? Double(speedLimit) * 1_000_000 : 1_000_000_000
+            let f = ThrottledFetcher(url: url, offset: offset, part: part, rate: rate, allowExpensive: !wifiOnly)
             f.onResponse = { status, total, range in
                 DispatchQueue.main.async { MainActor.assumeIsolated { DownloadManager.shared.gotResponse(gen, status, total, range) } }
             }
@@ -587,9 +594,18 @@ final class DownloadManager: NSObject, ObservableObject {
         }
     }
 
-    func bgFailed(_ tag: String?, error: String, resumeData: Data?) {
+    func bgFailed(_ tag: String?, error: String, resumeData: Data?, unknown: Bool = false) {
         guard let t = Self.parseTag(tag), current == t.id, t.gen == generation else { return }
         if let resumeData { keepResumeData(t.id, resumeData, base: t.base) }
+        if unknown && resumeData == nil && !bgFallback, let i = index(t.id) {
+            bgFallback = true
+            AppLog.w("Téléchargement", "La session d'arrière-plan d'iOS a échoué (\(error)) : le téléchargement continue "
+                     + "au premier plan, sans limite de vitesse (appli ouverte) jusqu'au prochain lancement")
+            generation += 1
+            endTransfer()
+            start(i)
+            return
+        }
         finished(generation, error: error, gotBytes: resumeData != nil)
     }
 
@@ -780,8 +796,8 @@ final class DownloadManager: NSObject, ObservableObject {
     }
 
     /// Keeps only the audio track in `lang` (export without re-encoding), when the mp4 has several languages.
+    /// `lang` empty (« Auto » in the Settings): the file's own default track (the first enabled one) is kept.
     nonisolated static func keepOneAudio(_ src: URL, lang: String) async -> AudioRewrite {
-        guard !lang.isEmpty else { return .kept("langue audio par défaut des Réglages : Auto") }
         let asset = AVURLAsset(url: src)
         guard let audio = try? await asset.loadTracks(withMediaType: .audio) else { return .kept("pistes audio illisibles") }
         guard audio.count > 1 else { return .kept("\(audio.count) piste audio") }
@@ -791,7 +807,16 @@ final class DownloadManager: NSObject, ObservableObject {
             let code = (try? await t.load(.languageCode)) ?? nil
             let tag = (try? await t.load(.extendedLanguageTag)) ?? nil
             codes.append(code ?? tag ?? "?")
-            if chosen == nil, languageMatches(code: code, tag: tag, want: lang) { chosen = t }
+            if chosen == nil, !lang.isEmpty, languageMatches(code: code, tag: tag, want: lang) { chosen = t }
+        }
+        var label = lang
+        if lang.isEmpty {
+            var first: AVAssetTrack?
+            for (i, t) in audio.enumerated() where first == nil {
+                if (try? await t.load(.isEnabled)) ?? false { first = t; label = "\(codes[i]), piste par défaut du fichier" }
+            }
+            chosen = first ?? audio.first
+            if first == nil { label = "\(codes.first ?? "?"), première piste du fichier" }
         }
         guard let keep = chosen else { return .kept("aucune piste « \(lang) » parmi \(codes.joined(separator: ", "))") }
         do {
@@ -821,7 +846,7 @@ final class DownloadManager: NSObject, ObservableObject {
                 try? FileManager.default.removeItem(at: out)
                 return .kept("export refusé (\(ex.error.map(AppLog.describe) ?? "état \(ex.status.rawValue)"))")
             }
-            return .rewritten(out, "\(lang) (\(codes.count) langues au départ : \(codes.joined(separator: ", ")))")
+            return .rewritten(out, "\(label) (\(codes.count) langues au départ : \(codes.joined(separator: ", ")))")
         } catch {
             return .kept("composition impossible (\(AppLog.describe(error)))")
         }
@@ -954,8 +979,9 @@ final class BackgroundDownloadDelegate: NSObject, URLSessionDownloadDelegate {
         let tag = task.taskDescription
         let resume = ns.userInfo[NSURLSessionDownloadTaskResumeData] as? Data
         let text = AppLog.describe(error)
+        let unknown = ns.domain == NSURLErrorDomain && ns.code == NSURLErrorUnknown
         DispatchQueue.main.async {
-            MainActor.assumeIsolated { DownloadManager.shared.bgFailed(tag, error: text, resumeData: resume) }
+            MainActor.assumeIsolated { DownloadManager.shared.bgFailed(tag, error: text, resumeData: resume, unknown: unknown) }
         }
     }
 

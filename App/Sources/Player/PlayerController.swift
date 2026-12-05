@@ -277,10 +277,12 @@ final class PlayerController: ObservableObject {
             reconnectAttempt = 0
             reconnecting = false
         }
-        // A stream that never starts (no error reported, nothing after 25 s): other engine, then reconnection.
-        if !readyLogged && Date().timeIntervalSince(startedAt) > 25 {
-            AppLog.w("Lecteur", "\(e.name) : rien reçu en 25 s")
-            handleFailure("rien reçu en 25 s")
+        // A stream that never starts (no error reported, nothing after 25 s; 10 s during a reconnection, where the
+        // stream already played): other engine, then reconnection. VLC reports no error on a refused .ts.
+        let noData: Double = reconnectAttempt > 0 ? 10 : 25
+        if !readyLogged && Date().timeIntervalSince(startedAt) > noData {
+            AppLog.w("Lecteur", "\(e.name) : rien reçu en \(Int(noData)) s")
+            handleFailure("rien reçu en \(Int(noData)) s")
             return
         }
         if readyLogged { trackStalls(e) }

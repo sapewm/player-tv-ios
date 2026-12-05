@@ -23,18 +23,16 @@ struct PlayerScreen: View {
             if ctl.buffering && !ctl.failed {
                 VStack(spacing: 14) {
                     ProgressView().progressViewStyle(.circular).tint(.white).scaleEffect(1.5)
-                    if ctl.reconnecting {
-                        Text(t.reconnecting(ctl.reconnectAttempt, PlayerController.maxReconnects))
-                            .font(.subheadline.bold()).foregroundColor(.white)
-                            .padding(.horizontal, 14).padding(.vertical, 7)
-                            .background(Capsule().fill(Color.black.opacity(0.6)))
-                            .accessibilityIdentifier("reconnecting")
-                    }
+                    if ctl.reconnecting && !(ctl.controlsVisible && !ctl.locked) { reconnectLabel }
                 }
                 .allowsHitTesting(false)
             }
             if ctl.failed { failurePanel }
             if ctl.controlsVisible && !ctl.locked { controls.transition(.opacity) }
+            // With the controls up, the reconnection counter goes under the top bar (the centre has the buttons).
+            if ctl.reconnecting && !ctl.failed && ctl.controlsVisible && !ctl.locked {
+                reconnectLabel.padding(.top, 76).frame(maxHeight: .infinity, alignment: .top).allowsHitTesting(false)
+            }
             if !ctl.locked { pills }
             overlays
             if ctl.locked { lockOverlay }
@@ -55,6 +53,14 @@ struct PlayerScreen: View {
     }
 
     private var t: Tx { model.t }
+
+    private var reconnectLabel: some View {
+        Text(t.reconnecting(ctl.reconnectAttempt, PlayerController.maxReconnects))
+            .font(.subheadline.bold()).foregroundColor(.white)
+            .padding(.horizontal, 14).padding(.vertical, 7)
+            .background(Capsule().fill(Color.black.opacity(0.6)))
+            .accessibilityIdentifier("reconnecting")
+    }
 
     // MARK: v1.3 overlays
 

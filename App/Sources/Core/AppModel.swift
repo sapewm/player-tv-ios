@@ -144,6 +144,8 @@ final class AppModel: ObservableObject {
         if let pin = args.string(forKey: "PTSeedPin"), pin.count == 4 { Prefs.setString("pinHash", Self.pinHash(pin)); hasPin = true }
 
         RunMonitor.install()   // logs the start (version, iOS, model); does nothing if the AppDelegate already did it
+        // v1.4: remote activation (device code, relay address) — after -PTReset, which also clears the code.
+        RelayClient.shared.logStart()
         loadProfileState()
         if let lock = args.string(forKey: "PTSeedLock") {
             // "0:1,1:12": categories locked for the screenshots (section:category id).
@@ -237,6 +239,22 @@ final class AppModel: ObservableObject {
         seriesInfoCache = [:]; plotCache = [:]; trailers = [:]
         previousLive = nil; currentLive = nil
         loadProfileState()
+    }
+
+    /// A profile typed in the form or received from the relay: checked, then saved and made active (the old one
+    /// replaced when the form was editing it). False when the check failed.
+    func verifyAndAdd(_ cfg: SourceConfig, replacing editing: SourceConfig? = nil) async -> Bool {
+        AppLog.i("Connexion", "Vérification d'un profil \(cfg.type == .xtream ? "Xtream" : "M3U")")
+        guard await Self.verify(cfg) else {
+            AppLog.w("Connexion", "Profil refusé")
+            return false
+        }
+        if let e = editing, let i = profiles.firstIndex(of: e), !e.sameSource(as: cfg) {
+            removeProfile(i)
+        }
+        addProfile(cfg)
+        AppLog.i("Connexion", "Profil accepté")
+        return true
     }
 
     /// Checks a new profile before saving it: Xtream credentials accepted, or a playlist with entries.

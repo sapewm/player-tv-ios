@@ -65,3 +65,23 @@
 46-telechargement-apres-refus|-PTDemoHost http://127.0.0.1:8099 -PTScreen downloads -PTDlSpeed 3 -PTRetryDelay 20 -PTLang fr -PTAmbiance night|30|iphone
 47-telechargement-5-mo-s|-PTDemoHost http://127.0.0.1:8099 -PTScreen downloads -PTDlSpeed 5 -PTDemoDownload go:5005 -PTLang fr -PTAmbiance night|9|iphone
 48-telechargement-illimite|-PTDemoHost http://127.0.0.1:8099 -PTScreen downloads -PTDlSpeed 0 -PTDemoDownload go:5037 -audioLang fr -PTLang fr -PTAmbiance night|15|iphone
+# --- v1.4 --- Remote activation by code, with the local relay (tools/relay/local.mjs on port 8787, started by the CI).
+# A fixed code (-PTRelayCode) so that send.mjs can drop a profile in its box; each start of the app polls at once.
+50-code-appareil|-PTReset YES -PTRelayCode K7P29XQM -PTLang fr -PTAmbiance night|6|
+50b-code-appareil-arabe|-PTLang ar -PTAmbiance night|6|iphone
+50c-code-appareil-anglais-jour|-PTLang en -PTAmbiance day|6|iphone
+# The hour of polling shortened to 12 s: « Attente arrêtée. Touche ici pour relancer. »
+51-attente-arretee|-PTRelayLimit 12 -PTLang fr -PTAmbiance night|17|iphone
+# Wrong password: the form shows what was received, with the usual error. Then the right profile: active, box emptied.
+!sh|node tools/relay/send.mjs http://127.0.0.1:8787 K7P29XQM http://127.0.0.1:8099 demo faux Maison > /dev/null|0|
+52-identifiants-faux-formulaire|-PTLang fr -PTAmbiance night|10|
+!sh|node tools/relay/send.mjs http://127.0.0.1:8787 K7P29XQM http://127.0.0.1:8099 demo demo Maison > /dev/null|0|
+53-profil-recu-actif|-PTLang fr -PTAmbiance night|14|
+!sh|echo "/__boxes après la réception : $(curl -s http://127.0.0.1:8787/__boxes)"|0|
+# Réglages: the code, « Recevoir un profil » running (countdown), then the question « Ajouter le profil … ? ».
+54-reglages-code|-PTScreen settings -PTSettingsAnchor relay -PTLang fr -PTAmbiance night|7|
+54b-reglages-reception|-PTScreen settings -PTSettingsAnchor relay -PTRelayReceive YES -PTLang fr -PTAmbiance night|8|
+!sh|node tools/relay/send.mjs http://127.0.0.1:8787 K7P29XQM --m3u "http://127.0.0.1:8099/get.php?username=demo&password=demo&type=m3u_plus" "Liste Bureau" > /dev/null|0|
+55-reglages-confirmation|-PTScreen settings -PTSettingsAnchor relay -PTRelayReceive YES -PTLang fr -PTAmbiance night|8|
+55b-reglages-confirmation-arabe|-PTScreen settings -PTSettingsAnchor relay -PTRelayReceive YES -PTLang ar -PTAmbiance night|8|iphone
+!sh|curl -s -X DELETE http://127.0.0.1:8787/v1/box/59d798e13eb62da1f603a29332fda3c660f39d5871ebb93f5e9f6e753cef3d35 > /dev/null|0|

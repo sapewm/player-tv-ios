@@ -9,8 +9,11 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     SWIFT_STRICT_CONCURRENCY: minimal
-    MARKETING_VERSION: "1.3.0"
-    CURRENT_PROJECT_VERSION: "6"
+    MARKETING_VERSION: "1.4.0"
+    CURRENT_PROJECT_VERSION: "7"
+    # v1.4: address of the remote-activation relay (Info.plist PTRelayURL). Empty = the feature is hidden (no code,
+    # no request). Never written here: the CI's test builds set it to the local relay (tools/relay/local.mjs).
+    RELAY_URL: ""
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
 targets:
@@ -50,6 +53,7 @@ targets:
         CFBundleLocalizations: [fr, en, ar]
         LSRequiresIPhoneOS: true
         ITSAppUsesNonExemptEncryption: false
+        PTRelayURL: $(RELAY_URL)
         UILaunchScreen:
           UIColorName: LaunchBackground
           UIImageName: LaunchLogo
@@ -89,6 +93,9 @@ targets:
     platform: iOS
     sources:
       - path: Tests
+      # The reference vectors of the relay (one copy, next to relay.mjs): checked byte for byte by RelayTests.
+      - path: tools/relay/vectors.json
+        buildPhase: resources
     dependencies:
       - target: PlayerTV
     settings:

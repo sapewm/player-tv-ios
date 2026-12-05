@@ -1,0 +1,49 @@
+{
+  "alphabet": "0123456789ABCDEFGHJKMNPQRSTVWXYZ",
+  "salt": "playertv-relay-v1",
+  "iterations": 100000,
+  "cases": [
+    {
+      "code": "K7P29XQM",
+      "display": "K7P2-9XQM",
+      "boxId": "59d798e13eb62da1f603a29332fda3c660f39d5871ebb93f5e9f6e753cef3d35",
+      "encKey": "d62f611f54cad042091f67362c099580281b8d702d50dd6368b9be68437aa908",
+      "macKey": "59df467e836b8529339e9f734bc49ae2ebd7ef6aa3cb380a3921704a825c05da",
+      "iv": "000102030405060708090a0b0c0d0e0f",
+      "json": "{\"v\":1,\"type\":\"xtream\",\"name\":\"Maison\",\"host\":\"http://10.0.2.2:8766\",\"user\":\"test\",\"pass\":\"test\",\"sent\":1764950400}",
+      "body": "AQABAgMEBQYHCAkKCwwNDg9fmValz8SFyj2BvQ9o9hAzTuooa/1IBl8OuT64rJLWhYpMeZgQ8ZW8b+I+H+Y61icpacIb1lvFren37gg9DlYKCnzWRE926reDsISdAe93FBdEcxhrH1FJ16jlftQSt4svsF29G0VxXv6MT/MiP8Z26GiED+RMVnVV+qyL67Kc7RJvr8t8Btl9fv21/35s6HBJnw5sWMzLkrF0ENZNRNws"
+    },
+    {
+      "code": "00000000",
+      "display": "0000-0000",
+      "boxId": "3d8c4c8afa050c8a900d4b452c3e83dedba35ea8d9f392623a9370a0132d6cea",
+      "encKey": "3ad7e1d52cc61686675e0fe1a41ad415f8ca4ef8ff961b747ccf6a32cfdecc51",
+      "macKey": "d576adb05cc3172525d6f2d4a0720adc969b494888c46a77829e12f204d1fc0c",
+      "iv": "000102030405060708090a0b0c0d0e0f",
+      "json": "{\"v\":1,\"type\":\"m3u\",\"name\":\"Liste é ع\",\"url\":\"http://10.0.2.2:8766/get.php?username=test&password=test&type=m3u_plus\",\"sent\":1764950400}",
+      "body": "AQABAgMEBQYHCAkKCwwNDg991EnaxGuyYY/TEmArjz18tnUyj9+gw1CkDvYtZgOAE8mnuu4rnndfAemNDrcpO8z7Y4TqKnUqo9Ev6q5lp8E6Jm9ygoHdx0byT9jzVxEJIxRgNLrPRrwJil+JdKuBHrpInUUJNqZ04SBvD2Vp6u1Blh7kdm5NBhXtvgHbMGQxYr8uVXRs05DtsJ2LWAr2SgkcDhWIPt/T+tsNdmytw8Rmu3nzRC/b/1PwVsb+ejVXVQ=="
+    }
+  ],
+  "normalize": [
+    [
+      "k7p2-9xqm",
+      "K7P29XQM"
+    ],
+    [
+      " K7P2 9XQM ",
+      "K7P29XQM"
+    ],
+    [
+      "oiL00000",
+      "01100000"
+    ],
+    [
+      "K7P2-9XQ",
+      null
+    ],
+    [
+      "K7P2-9XQU",
+      null
+    ]
+  ]
+}

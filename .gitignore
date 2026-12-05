@@ -33,3 +33,6 @@ captures/
 
 # Journaux récupérés depuis un iPhone (privés)
 journal-iphone/
+
+# Python
+__pycache__/

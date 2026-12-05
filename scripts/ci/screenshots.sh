@@ -45,6 +45,21 @@ for dev in iphone ipad; do
     xcrun simctl io "$UDID" screenshot "$OUT/$dev-$name.png" > /dev/null 2>&1 && echo "shot $dev-$name"
   done
   exec 3<&-
+  # v1.4: the same app without a relay address (PTRelayURL emptied in a copy of the .app, as a build whose RELAY_URL
+  # is empty): no code, no polling, the screens of v1.3. Then the test build again.
+  NR="$(mktemp -d)/PlayerTV.app"
+  cp -R "$APP" "$NR"
+  plutil -replace PTRelayURL -string "" "$NR/Info.plist"
+  if [ -d "$NR/_CodeSignature" ]; then codesign --force --sign - "$NR" > /dev/null 2>&1 || true; fi
+  echo "$dev : copie sans relais, PTRelayURL « $(/usr/libexec/PlistBuddy -c 'Print :PTRelayURL' "$NR/Info.plist") »"
+  xcrun simctl install "$UDID" "$NR"
+  xcrun simctl launch --terminate-running-process "$UDID" "$BID" -PTReset YES -PTLang fr -PTAmbiance night > /dev/null 2>&1
+  sleep 6
+  xcrun simctl io "$UDID" screenshot "$OUT/$dev-57-sans-relais-connexion.png" > /dev/null 2>&1 && echo "shot $dev-57-sans-relais-connexion"
+  xcrun simctl launch --terminate-running-process "$UDID" "$BID" -PTDemoHost http://127.0.0.1:8099 -PTScreen settings -PTLang fr -PTAmbiance night > /dev/null 2>&1
+  sleep 6
+  xcrun simctl io "$UDID" screenshot "$OUT/$dev-57b-sans-relais-reglages.png" > /dev/null 2>&1 && echo "shot $dev-57b-sans-relais-reglages"
+  xcrun simctl install "$UDID" "$APP"
   # Crash journal: two crashes on purpose (Objective-C exception, then Swift fatal error), then a normal start.
   # Each start must log how the previous run ended.
   for kind in exception swift; do

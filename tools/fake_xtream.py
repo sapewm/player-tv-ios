@@ -23,13 +23,26 @@ Test helpers (v1.3, same as the Android fake server of v1.6):
 - GET /__stats                -> requests counted per action / kind, transfers running, finished transfers with
                                  their real speed (bytes sent / seconds), to check the app's speed limit.
 - HEAD on a video path gives its size without the body.
+
+v1.4 (remote activation, local relay tools/relay/local.mjs on RELAY_URL, default http://127.0.0.1:8787): the UI test
+reads the code shown by the app, then asks this server to drop a profile in that code's box with the reference
+script tools/relay/send.mjs (an XCUITest can't run node itself):
+- GET /__relay?code=K7P29XQM&kind=ok&name=Maison  -> send.mjs <relay> <code> http://127.0.0.1:PORT demo demo <name>
+  kind=bad    -> the same with a wrong password (« faux »): the app must fill in the form and show the error;
+  kind=m3u    -> send.mjs <relay> <code> --m3u <this server's get.php> <name>;
+  kind=other  -> a body sealed for another code (00000000) put in this code's box (--raw): unreadable (HMAC);
+  kind=delete -> empties this code's box (DELETE, as the app does).
+  Answer: {"rc": exit code, "out": what send.mjs printed, "box": box id}.
 """
 import base64
+import hashlib
 import json
 import os
 import re
 import struct
+import subprocess
 import sys
+import urllib.request
 import threading
 import time
 import zlib
@@ -43,6 +56,8 @@ PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8099
 NOW = int(time.time())
 PAD = int(float(os.environ.get("PAD_MB", "12")) * 1_000_000)
 TRAILER = "aqz-KE-bpKQ"
+RELAY = os.environ.get("RELAY_URL", "http://127.0.0.1:8787").rstrip("/")
+SEND = os.path.join(ROOT, "tools", "relay", "send.mjs")
 
 # ---------------------------------------------------------------- invented catalogue
 
@@ -304,6 +319,8 @@ class Handler(BaseHTTPRequestHandler):
                 MODE["down"] = q.get("down", "0") == "1"
             print("MODE", MODE, flush=True)
             return self.send_json(MODE)
+        if path == "/__relay":
+            return self.send_json(relay_helper(q))
         if path == "/__stats":
             with LOCK:
                 return self.send_json({"stats": STATS, "active": list(ACTIVE.values()), "done": DONE[-50:]})
@@ -453,6 +470,40 @@ class Handler(BaseHTTPRequestHandler):
             if sent > 1_000_000:
                 print(f"TRANSFERT {path} {rng or ''} : {sent} octets en {secs:.1f} s = {sent / secs / 1_000_000:.2f} Mo/s",
                       flush=True)
+
+def box_id(code):
+    """Box id of a device code (SPEC-RELAY: PBKDF2-HMAC-SHA256, 100 000 iterations, bytes 0 to 31)."""
+    k = hashlib.pbkdf2_hmac("sha256", code.encode(), b"playertv-relay-v1", 100000, 96)
+    return k[:32].hex()
+
+
+def relay_helper(q):
+    code, kind, name = q.get("code", "").replace("-", "").upper(), q.get("kind", "ok"), q.get("name", "Maison")
+    me = f"http://127.0.0.1:{PORT}"
+
+    def send(*args):
+        r = subprocess.run(["node", SEND, RELAY, *args], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        return r.returncode, (r.stdout + r.stderr).strip()
+
+    if kind == "delete":
+        req = urllib.request.Request(f"{RELAY}/v1/box/{box_id(code)}", method="DELETE")
+        with urllib.request.urlopen(req, timeout=10) as r:
+            rc, out = 0, f"DELETE -> {r.status}"
+    elif kind == "bad":
+        rc, out = send(code, me, USER, "faux", name)
+    elif kind == "m3u":
+        rc, out = send(code, "--m3u", f"{me}/get.php?username={USER}&password={PASS}&type=m3u_plus", name)
+    elif kind == "other":
+        rc, out = send("00000000", me, USER, PASS, name)
+        body = out.split()[-1]   # send.mjs ends with « corps scellé (pour --raw) : <body> »
+        urllib.request.urlopen(urllib.request.Request(f"{RELAY}/v1/box/{box_id('00000000')}", method="DELETE"), timeout=10)
+        rc, out2 = send(code, "--raw", body)
+        out += " | " + out2
+    else:
+        rc, out = send(code, me, USER, PASS, name)
+    print(f"RELAIS {kind} {code}: rc={rc} {out.splitlines()[0] if out else ''}", flush=True)
+    return {"rc": rc, "out": out, "box": box_id(code) if code else ""}
+
 
 if __name__ == "__main__":
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)

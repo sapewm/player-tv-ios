@@ -17,6 +17,9 @@ ALLOWED_HOSTS = {
     "devstreaming-cdn.apple.com", "developer.apple.com", "videolan.org", "www.videolan.org",
     "download.videolan.org", "code.videolan.org", "cdn.cocoapods.org", "adresse", "address", "server",
     "host", "serveur", "xn--mgbcm3a", "العنوان",
+    # v1.4, tools/relay (copies of the relay and its reference code): the Durable Object's internal URL
+    # (https://box/<id>) and the Android emulator's alias of the PC (10.0.2.2) in the test vectors.
+    "box", "10.0.2.2",
 }
 # Interface texts: "password: \"Mot de passe\"" is a label, not a credential.
 LABEL_FILES = {"App/Sources/Strings.swift"}

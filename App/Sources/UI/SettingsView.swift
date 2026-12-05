@@ -9,6 +9,10 @@ struct SettingsView: View {
     @State private var removeAsk: Int?
     @State private var clearAsk: CatalogSection?
     @State private var showCategories = false
+    /// v1.4: remote activation (« Recevoir un profil »), and the form when the profile received was refused.
+    @ObservedObject private var relay = RelayClient.shared
+    @State private var refusedProfile: RefusedProfile?
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         let s = model.s
@@ -16,6 +20,7 @@ struct SettingsView: View {
             ScrollViewReader { proxy in
             Form {
                 serversSection
+                if relay.enabled { relaySection.id("relay") }
                 if model.activeSource?.type == .xtream { accountSection }
                 listsSection
                 Section(s.sortTitle) {
@@ -80,7 +85,27 @@ struct SettingsView: View {
             }
             .navigationTitle(s.settings)
             .navigationDestination(isPresented: $showCategories) { CategoriesSettingsView() }
-            .onAppear { if model.demoScreen == "categories" && !showCategories { showCategories = true } }
+            .onAppear {
+                if model.demoScreen == "categories" && !showCategories { showCategories = true }
+                // Screenshots: « Recevoir un profil » already touched.
+                if UserDefaults.standard.bool(forKey: "PTRelayReceive") && relay.receiveUntil == nil { relay.startReceive() }
+            }
+            .onChange(of: scenePhase) { phase in
+                if phase == .background { relay.stopReceive("arrêtée (appli en arrière-plan)") }
+            }
+            .alert(model.t.relayAskTitle,
+                   isPresented: Binding(get: { relay.offer != nil }, set: { if !$0 && relay.offer != nil { relay.offer = nil } }),
+                   presenting: relay.offer) { o in
+                Button(model.t.no, role: .cancel) { relay.refuse(o) }
+                Button(model.t.yes) {
+                    Task {
+                        if !(await relay.accept(o)) { refusedProfile = RefusedProfile(config: o.config) }
+                    }
+                }
+            } message: { o in
+                Text(model.t.relayAsk(o.config.name.isEmpty ? o.config.label : o.config.name, Self.serverLabel(o.config)))
+            }
+            .sheet(item: $refusedProfile) { r in OnboardingView(first: false, prefill: r.config).environmentObject(model) }
             .screenBackground(p)
             .sheet(isPresented: $adding) { OnboardingView(first: false).environmentObject(model) }
             .sheet(item: $editing) { cfg in OnboardingView(first: false, editing: cfg).environmentObject(model) }
@@ -136,6 +161,61 @@ struct SettingsView: View {
             Button { adding = true } label: { Label(s.addServer, systemImage: "plus.circle.fill") }
         }
         .listRowBackground(p.surface)
+    }
+
+    /// Code of the device, « Recevoir un profil » (3 min at most, with a countdown and « Arrêter »).
+    private var relaySection: some View {
+        let t = model.t
+        return Section {
+            HStack {
+                Text(t.relayCodeRow).foregroundColor(p.onSurface)
+                Spacer()
+                Text(relay.display)
+                    .font(.system(.title3, design: .monospaced).weight(.bold))
+                    .foregroundColor(p.primary)
+                    .environment(\.layoutDirection, .leftToRight)
+                    .textSelection(.enabled)
+                    .accessibilityLabel(Text(relay.display))
+                    .accessibilityIdentifier("device-code")
+            }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                relay.copyCode()
+                model.show(t.relayCopied)
+            }
+            if let end = relay.receiveUntil {
+                TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                    let left = max(Int(end.timeIntervalSince(ctx.date).rounded(.up)), 0)
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text(t.relayReceiving(String(format: "%d:%02d", left / 60, left % 60)))
+                            .foregroundColor(p.onSurfaceVariant)
+                            .monospacedDigit()
+                    }
+                }
+                Button(role: .destructive) { relay.stopReceive() } label: {
+                    Label(t.relayStop, systemImage: "stop.circle")
+                }
+                .accessibilityIdentifier("relay-stop")
+            } else {
+                Button { relay.startReceive() } label: {
+                    Label(t.relayReceive, systemImage: "antenna.radiowaves.left.and.right")
+                }
+                .accessibilityIdentifier("relay-receive")
+            }
+        } header: {
+            Text(t.relaySection)
+        } footer: {
+            Text(t.relaySettingsHint)
+        }
+        .listRowBackground(p.surface)
+    }
+
+    /// « serveur 127.0.0.1:8099 » in the question (the M3U address without its query, which holds the password).
+    static func serverLabel(_ c: SourceConfig) -> String {
+        if c.type == .xtream { return SourceConfig.hostLabel(c.host) }
+        guard let u = URL(string: c.m3uUrl), let h = u.host else { return "M3U" }
+        return u.port.map { "\(h):\($0)" } ?? h
     }
 
     private var accountSection: some View {
@@ -272,6 +352,12 @@ struct LogView: View {
             }.value
         }
     }
+}
+
+/// A profile received from the relay that the server refused: the form opens with it (sheet item).
+struct RefusedProfile: Identifiable {
+    let id = UUID()
+    let config: SourceConfig
 }
 
 extension Array {

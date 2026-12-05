@@ -856,11 +856,28 @@ final class DownloadManager: NSObject, ObservableObject {
         return s == .authorized || s == .limited
     }
 
+    /// Saving: the full access (album « Player TV », deletion from the app), or the « add only » access the user
+    /// may have kept (the video then goes to Photos without the album). Asks for the full access the first time.
+    nonisolated static func photosSaveAccess() async -> (allowed: Bool, full: Bool) {
+        let rw = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        if rw == .authorized || rw == .limited { return (true, true) }
+        if PHPhotoLibrary.authorizationStatus(for: .addOnly) == .authorized { return (true, false) }
+        guard rw == .notDetermined else { return (false, false) }
+        let full = await photosAllowed()
+        return (full, full)
+    }
+
     nonisolated static func saveToPhotos(_ file: URL, name: String) async -> String? {
-        guard await photosAllowed() else { return nil }
+        let access = await photosSaveAccess()
+        guard access.allowed else { return nil }
+        if !access.full {
+            AppLog.i("Téléchargement", "Photos en « ajout seul » : vidéo ajoutée sans l'album « Player TV » (la supprimer depuis l'appli demandera l'accès complet)")
+        }
         let opts = PHFetchOptions()
         opts.predicate = NSPredicate(format: "title = %@", "Player TV")
-        let album = PHAssetCollection.fetchAssetCollections(with: .album, subtype: .any, options: opts).firstObject
+        let album = access.full
+            ? PHAssetCollection.fetchAssetCollections(with: .album, subtype: .any, options: opts).firstObject : nil
+        let full = access.full
         let box = IdBox()
         let ok: Bool = await withCheckedContinuation { c in
             PHPhotoLibrary.shared().performChanges({
@@ -871,6 +888,7 @@ final class DownloadManager: NSObject, ObservableObject {
                 req.addResource(with: .video, fileURL: file, options: o)
                 guard let ph = req.placeholderForCreatedAsset else { return }
                 box.id = ph.localIdentifier
+                guard full else { return }
                 if let album, let change = PHAssetCollectionChangeRequest(for: album) {
                     change.addAssets([ph] as NSArray)
                 } else {

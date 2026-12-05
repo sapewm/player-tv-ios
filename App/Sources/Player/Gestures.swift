@@ -138,7 +138,10 @@ final class GestureView: UIView, UIGestureRecognizerDelegate {
         switch g.state {
         case .began:
             let start = g.location(in: self)
-            if abs(t.y) > abs(t.x) {
+            // Direction: the movement so far, plus the speed (the translation can still be zero when the pan
+            // begins, which made a vertical slide count as horizontal).
+            let v = g.velocity(in: self)
+            if abs(t.y) + abs(v.y) * 0.05 > abs(t.x) + abs(v.x) * 0.05 {
                 if side(start) > 0 {
                     slide = .brightness
                     slideStart = UIScreen.main.brightness

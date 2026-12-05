@@ -84,14 +84,17 @@ final class GestureUITests: XCTestCase {
         at(app, 0.005, 0.5).press(forDuration: 1.5)
         sleep(1); still("bord gauche")
         // Padlock: controls, lock, a touch does nothing, long press on the padlock unlocks.
+        // The controls hide again 4.5 s after a touch: show them and touch the padlock at once (up to 3 times).
         let lock = app.buttons["lock"]
-        if !lock.exists { at(app, 0.5, 0.5).tap() }
-        if !lock.waitForExistence(timeout: 3) { at(app, 0.5, 0.5).tap() }
-        XCTAssertTrue(lock.waitForExistence(timeout: 5), "bouton cadenas")
-        guard lock.exists else { print(app.debugDescription); return }
-        lock.tap()
-        let unlock = app.otherElements["unlock"].exists ? app.otherElements["unlock"] : app.buttons["unlock"]
-        XCTAssertTrue(unlock.waitForExistence(timeout: 5), "écran verrouillé")
+        let unlockOther = app.otherElements["unlock"], unlockButton = app.buttons["unlock"]
+        for _ in 0..<3 {
+            if !lock.exists { at(app, 0.5, 0.5).tap() }
+            if lock.waitForExistence(timeout: 2) { lock.tap() }
+            if unlockOther.waitForExistence(timeout: 2) || unlockButton.exists { break }
+        }
+        let unlock = unlockOther.exists ? unlockOther : unlockButton
+        XCTAssertTrue(unlock.exists, "écran verrouillé")
+        guard unlock.exists else { return }
         at(app, 0.5, 0.5).tap()
         sleep(1)
         XCTAssertFalse(app.buttons["lock"].exists, "verrouillé : un toucher n'affiche pas les commandes")

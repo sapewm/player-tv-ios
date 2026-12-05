@@ -25,9 +25,10 @@ for dev in iphone ipad; do
   xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 > /dev/null 2>&1 || true
   xcrun simctl install "$UDID" "$APP"
   # Downloaded .mp4 go to Photos (album « Player TV »): the permission is given as a user would.
-  # Only « photos » (full access): granting « photos-add » after it brings the access back to « add only »
-  # (run 47519693226: iOS then asked again and its alert covered the download screenshots).
+  # On the iOS 26 simulator « grant photos » (full access) has no effect (run 47524213273: iOS asked) and
+  # « photos-add » gives the « add only » access, which the app uses without asking (no album then).
   xcrun simctl privacy "$UDID" grant photos "$BID" > /dev/null 2>&1 || echo "::warning::$dev : autorisation Photos non accordée"
+  xcrun simctl privacy "$UDID" grant photos-add "$BID" > /dev/null 2>&1 || true
   exec 3< scripts/ci/shots.txt
   while IFS='|' read -r -u 3 name args wait devices; do
     case "$name" in ''|'#'*) continue ;; esac

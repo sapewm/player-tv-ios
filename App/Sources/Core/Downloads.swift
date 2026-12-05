@@ -796,8 +796,8 @@ final class DownloadManager: NSObject, ObservableObject {
     }
 
     /// Keeps only the audio track in `lang` (export without re-encoding), when the mp4 has several languages.
-    /// `lang` empty (« Auto » in the Settings): the file's own default track (the first enabled one) is kept.
     nonisolated static func keepOneAudio(_ src: URL, lang: String) async -> AudioRewrite {
+        guard !lang.isEmpty else { return .kept("langue audio par défaut des Réglages : Auto") }
         let asset = AVURLAsset(url: src)
         guard let audio = try? await asset.loadTracks(withMediaType: .audio) else { return .kept("pistes audio illisibles") }
         guard audio.count > 1 else { return .kept("\(audio.count) piste audio") }
@@ -807,16 +807,7 @@ final class DownloadManager: NSObject, ObservableObject {
             let code = (try? await t.load(.languageCode)) ?? nil
             let tag = (try? await t.load(.extendedLanguageTag)) ?? nil
             codes.append(code ?? tag ?? "?")
-            if chosen == nil, !lang.isEmpty, languageMatches(code: code, tag: tag, want: lang) { chosen = t }
-        }
-        var label = lang
-        if lang.isEmpty {
-            var first: AVAssetTrack?
-            for (i, t) in audio.enumerated() where first == nil {
-                if (try? await t.load(.isEnabled)) ?? false { first = t; label = "\(codes[i]), piste par défaut du fichier" }
-            }
-            chosen = first ?? audio.first
-            if first == nil { label = "\(codes.first ?? "?"), première piste du fichier" }
+            if chosen == nil, languageMatches(code: code, tag: tag, want: lang) { chosen = t }
         }
         guard let keep = chosen else { return .kept("aucune piste « \(lang) » parmi \(codes.joined(separator: ", "))") }
         do {
@@ -846,7 +837,7 @@ final class DownloadManager: NSObject, ObservableObject {
                 try? FileManager.default.removeItem(at: out)
                 return .kept("export refusé (\(ex.error.map(AppLog.describe) ?? "état \(ex.status.rawValue)"))")
             }
-            return .rewritten(out, "\(label) (\(codes.count) langues au départ : \(codes.joined(separator: ", ")))")
+            return .rewritten(out, "\(lang) (\(codes.count) langues au départ : \(codes.joined(separator: ", ")))")
         } catch {
             return .kept("composition impossible (\(AppLog.describe(error)))")
         }

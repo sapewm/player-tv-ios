@@ -32,9 +32,9 @@
 27-cadenas|-PTDemoHost http://127.0.0.1:8099 -PTScreen moviemkv -PTPlayerDemo lock -PTLang fr -PTAmbiance night|8|iphone
 28-minuterie-1-min|-PTDemoHost http://127.0.0.1:8099 -PTScreen moviemkv -PTSleepSeconds 65 -PTLang fr -PTAmbiance night|12|iphone
 # Reconnection: the fake server cuts every stream (down=1), then brings them back. HLS refused, then VLC on the
-# .ts gets nothing for 25 s (VLC reports no error), then reconnection 1/5 (shown from about 27 s).
+# .ts gets nothing for 25 s (VLC reports no error), then reconnection 1/5 (shown from about 30 s), 10 s per try.
 !sh|curl -s "http://127.0.0.1:8099/__mode?down=1" > /dev/null|0|iphone
-29-reconnexion|-PTDemoHost http://127.0.0.1:8099 -PTScreen player -PTReconnectScale 0.5 -PTLang fr -PTAmbiance night|31|iphone
+29-reconnexion|-PTDemoHost http://127.0.0.1:8099 -PTScreen player -PTReconnectScale 0.5 -PTLang fr -PTAmbiance night|40|iphone
 !sh|curl -s "http://127.0.0.1:8099/__mode?down=0" > /dev/null|25|iphone
 29b-reconnexion-reussie|-PTDemoHost http://127.0.0.1:8099 -PTScreen player -PTLang fr -PTAmbiance night|10|iphone
 # Settings: subtitles, downloads, categories, log warning.
@@ -64,4 +64,4 @@
 !sh|pkill -f "limit-rate 100k" ; curl -s "http://127.0.0.1:8099/__mode?one=0" > /dev/null|1|iphone
 46-telechargement-apres-refus|-PTDemoHost http://127.0.0.1:8099 -PTScreen downloads -PTDlSpeed 3 -PTRetryDelay 20 -PTLang fr -PTAmbiance night|30|iphone
 47-telechargement-5-mo-s|-PTDemoHost http://127.0.0.1:8099 -PTScreen downloads -PTDlSpeed 5 -PTDemoDownload go:5005 -PTLang fr -PTAmbiance night|9|iphone
-48-telechargement-illimite|-PTDemoHost http://127.0.0.1:8099 -PTScreen downloads -PTDlSpeed 0 -PTDemoDownload go:5037 -PTLang fr -PTAmbiance night|15|iphone
+48-telechargement-illimite|-PTDemoHost http://127.0.0.1:8099 -PTScreen downloads -PTDlSpeed 0 -PTDemoDownload go:5037 -audioLang fr -PTLang fr -PTAmbiance night|15|iphone

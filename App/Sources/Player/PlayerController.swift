@@ -269,6 +269,8 @@ final class PlayerController: ObservableObject {
             readyLogged = true
             everPlayed = true
             AppLog.i("Lecteur", String(format: "Vidéo prête en %.1f s", Date().timeIntervalSince(startedAt)))
+            // The controls shown at the opening hide 4.5 s after the picture starts (a slow start left them up).
+            if controlsVisible && !locked { scheduleHide() }
         }
         // A reconnection that holds 10 s: the counter goes back to zero.
         if let r = reconnectedAt, e.isPlaying, Date().timeIntervalSince(r) > 10 {

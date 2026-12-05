@@ -59,23 +59,23 @@ final class GestureUITests: XCTestCase {
         let app = launch("seriesplayer")
         let gestures = app.otherElements["player-gestures"]
         XCTAssertTrue(gestures.waitForExistence(timeout: 40), "lecteur ouvert")
-        sleep(8)   // playing, controls hidden (-PTHideControls)
+        sleep(8)   // playing; the controls hide 4.5 s after the picture starts (-PTHideControls)
         func still(_ step: String) { XCTAssertTrue(gestures.exists, "lecteur toujours ouvert après : \(step)") }
+        // The slides and the pinch must reach the gesture view, not the progress bar of the controls.
+        let lockButton = app.buttons["lock"]
+        var waited = 0
+        while lockButton.exists && waited < 12 { sleep(1); waited += 1 }
+        XCTAssertFalse(lockButton.exists, "commandes cachées toutes seules après le démarrage")
+        if lockButton.exists { at(app, 0.5, 0.5).tap(); sleep(1) }
         at(app, 0.8, 0.5).press(forDuration: 2.5)
         sleep(1); still("maintien à droite")
         at(app, 0.2, 0.5).press(forDuration: 2.5)
         sleep(1); still("maintien à gauche")
-        at(app, 0.8, 0.7).press(forDuration: 0.05, thenDragTo: at(app, 0.8, 0.3))
+        if lockButton.exists { at(app, 0.5, 0.5).tap(); sleep(1) }   // the holds do not show them, but to be sure
+        at(app, 0.8, 0.55).press(forDuration: 0.05, thenDragTo: at(app, 0.8, 0.2))
         sleep(1); still("glisser à droite")
-        at(app, 0.2, 0.7).press(forDuration: 0.05, thenDragTo: at(app, 0.2, 0.3))
+        at(app, 0.2, 0.55).press(forDuration: 0.05, thenDragTo: at(app, 0.2, 0.2))
         sleep(1); still("glisser à gauche")
-        // The same two slides through the gesture view's own coordinates, slowly (the log says which variant
-        // reached the app: XCUITest coordinates in landscape are not always those of the screen).
-        let g = { (x: CGFloat, y: CGFloat) in gestures.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
-        g(0.8, 0.7).press(forDuration: 0.05, thenDragTo: g(0.8, 0.3), withVelocity: .slow, thenHoldForDuration: 0)
-        sleep(1); still("glisser à droite (2)")
-        g(0.2, 0.7).press(forDuration: 0.05, thenDragTo: g(0.2, 0.3), withVelocity: .slow, thenHoldForDuration: 0)
-        sleep(1); still("glisser à gauche (2)")
         gestures.pinch(withScale: 2.0, velocity: 1.5)
         sleep(1); still("pincer (écarter)")
         gestures.pinch(withScale: 0.4, velocity: -1.5)

@@ -265,19 +265,13 @@ final class VLCEngine: NSObject, PlaybackEngine {
     var videoView: UIView { view }
     var pipController: AVPictureInPictureController? { nil }
 
-    /// One libVLC instance per set of options, created once and kept: creating and destroying a libVLC
-    /// instance for every channel would be slow, and a destroyed instance can block the next one.
-    private static var libraries: [[String]: VLCLibrary] = [:]
-
-    static func library(_ options: [String]) -> VLCLibrary {
-        if let l = libraries[options] { return l }
-        let l = VLCLibrary(options: options)
-        libraries[options] = l
-        return l
-    }
+    /// Subtitle look, given to each media (« :freetype-… »). A libVLC instance of its own with these options
+    /// is not used: a second instance blocked the next player and the end of the tests.
+    private let mediaOptions: [String]
 
     init(options: [String] = []) {
-        player = options.isEmpty ? VLCMediaPlayer() : VLCMediaPlayer(library: Self.library(options))
+        player = VLCMediaPlayer()
+        mediaOptions = options.map { $0.hasPrefix("--") ? ":" + $0.dropFirst(2) : $0 }
         super.init()
         view.backgroundColor = .black
         player.drawable = view
@@ -304,6 +298,7 @@ final class VLCEngine: NSObject, PlaybackEngine {
         let media = VLCMedia(url: url)
         media.addOption(":http-user-agent=\(Net.userAgent)")
         media.addOption(":network-caching=1500")
+        for o in mediaOptions { media.addOption(o) }
         player.media = media
         player.play()
     }

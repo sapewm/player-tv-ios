@@ -87,8 +87,12 @@ final class ThrottleTests: XCTestCase {
     private func serverUp() async -> Bool {
         guard let url = URL(string: base + "/__stats") else { return false }
         var req = URLRequest(url: url)
-        req.timeoutInterval = 3
-        return ((try? await URLSession.shared.data(for: req))?.1 as? HTTPURLResponse)?.statusCode == 200
+        req.timeoutInterval = 10
+        // 3 tries: on a cold simulator the first answer can take more than 3 s (run 47532755106).
+        for _ in 0..<3 {
+            if ((try? await URLSession.shared.data(for: req))?.1 as? HTTPURLResponse)?.statusCode == 200 { return true }
+        }
+        return false
     }
 
     func testSpeedLimitAndRangeResume() async throws {

@@ -392,6 +392,12 @@ final class DownloadManager: NSObject, ObservableObject {
         AppLog.i("Téléchargement", "Début : « \(d.name) » — \(d.url) — taille \(d.total > 0 ? Self.mb(d.total) : "inconnue"), "
                  + "vitesse max \(Self.speedLog(speedLimit))" + (offset > 0 ? ", reprise à \(Self.mb(offset)) (HTTP Range)" : "")
                  + ", essai \(d.attempts + 1)" + (foregroundMode ? " (appli ouverte, écran allumé)" : " (session d'arrière-plan d'iOS)"))
+        // Paused just after the last byte: the file is whole, a request « bytes=total- » would get a 416.
+        if d.total > 0 && offset >= d.total {
+            AppLog.i("Téléchargement", "« \(d.name) » déjà reçu en entier (\(Self.mb(offset))) : rien à demander au serveur")
+            finished(gen, error: nil, gotBytes: true)
+            return
+        }
         if foregroundMode {
             try? FileManager.default.removeItem(at: Self.resumeURL(d.id))
             // 0 (fallback of the unlimited speed): 1 Go/s, i.e. no real limit.

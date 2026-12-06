@@ -25,6 +25,7 @@ PlayerTV.xcodeproj/
 App/Info.plist
 vendor/
 out/
+out-v*/
 screenshots/
 logs/
 

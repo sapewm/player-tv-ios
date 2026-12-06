@@ -195,14 +195,63 @@ struct SeriesDetailView: View {
     @State private var season = 0
     @State private var demoDone = false
 
+    /// v1.5: an episode plays inside this page (InlinePlayerView, pinned above the page); double touch = full screen.
+    private var hostKey: String { "page:sr:\(series.id)" }
+    private var inlineHere: PlayerController? { model.inline.flatMap { $0.host == hostKey ? $0 : nil } }
+
+    private func playHere(_ item: MediaItem, _ queue: [MediaItem]) { model.playInline(item, queue: queue, host: hostKey) }
+
     private var seasons: [Int] { Array(Set(episodes.map(\.season))).sorted() }
     private var seasonEpisodes: [Episode] { episodes.filter { $0.season == season } }
     private var items: [MediaItem] { model.episodeItems(series, episodes) }
 
     var body: some View {
+        GeometryReader { geo in
+            VStack(spacing: 0) {
+                if let ctl = inlineHere {
+                    InlinePlayerView(ctl: ctl, maxHeight: geo.size.height * 0.5)
+                    InlineHint()
+                }
+                page
+            }
+        }
+        .navigationTitle(series.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .screenBackground(p)
+        .onAppear { model.markSeriesSeen(series) }
+        .onDisappear {
+            if let c = inlineHere, !c.fullscreen { model.stopInline("page de la série quittée") }
+        }
+        .task {
+            let info = await model.seriesInfo(series)
+            episodes = info.episodes
+            plot = info.plot
+            loaded = true
+            let items = model.episodeItems(series, episodes)
+            // Open on the season of the episode in progress, else the first season.
+            if let current = nextUp(items), let e = episodes.first(where: { "ep:\($0.id)" == current.item.id }) {
+                season = e.season
+            } else {
+                season = seasons.first ?? 0
+            }
+            if !demoDone, model.demoScreen == "seriesplayer", let first = items.first {
+                demoDone = true
+                model.play(first, queue: items)
+            }
+            // Screenshots: the first episode inside the page (-PTInline YES), then -PTInlineDemo.
+            if !demoDone, model.demoScreen == "seriesdetail", UserDefaults.standard.bool(forKey: "PTInline"),
+               model.inline == nil, let first = items.first {
+                demoDone = true
+                playHere(first, items)
+                InlineDemo.run(model)
+            }
+        }
+    }
+
+    private var page: some View {
         let s = model.s
         let all = items
-        ScrollView {
+        return ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(alignment: .top, spacing: 18) {
                     Color.clear.aspectRatio(2 / 3, contentMode: .fit).frame(width: 130)
@@ -221,10 +270,11 @@ struct SeriesDetailView: View {
                 }
                 VStack(spacing: 10) {
                     if let next = nextUp(all) {
-                        Button { model.play(next.item, queue: all) } label: {
+                        Button { playHere(next.item, all) } label: {
                             Label(next.label, systemImage: "play.fill").frame(maxWidth: .infinity).lineLimit(1)
                         }
                         .buttonStyle(.borderedProminent).controlSize(.large)
+                        .accessibilityIdentifier("page-play")
                     }
                     FavToggleButton(fav: model.fav(of: series))
                     if loaded && !seasonEpisodes.isEmpty {
@@ -260,34 +310,14 @@ struct SeriesDetailView: View {
                     }
                     LazyVStack(spacing: 10) {
                         ForEach(all.indices.filter { episodes[$0].season == season }, id: \.self) { i in
-                            EpisodeRow(episode: episodes[i], item: all[i], series: series) { model.play(all[i], queue: all) }
+                            EpisodeRow(episode: episodes[i], item: all[i], series: series,
+                                       playing: inlineHere?.item.id == all[i].id) { playHere(all[i], all) }
                         }
                     }
                 }
             }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .navigationTitle(series.name)
-        .navigationBarTitleDisplayMode(.inline)
-        .screenBackground(p)
-        .onAppear { model.markSeriesSeen(series) }
-        .task {
-            let info = await model.seriesInfo(series)
-            episodes = info.episodes
-            plot = info.plot
-            loaded = true
-            let items = model.episodeItems(series, episodes)
-            // Open on the season of the episode in progress, else the first season.
-            if let current = nextUp(items), let e = episodes.first(where: { "ep:\($0.id)" == current.item.id }) {
-                season = e.season
-            } else {
-                season = seasons.first ?? 0
-            }
-            if !demoDone, model.demoScreen == "seriesplayer", let first = items.first {
-                demoDone = true
-                model.play(first, queue: items)
-            }
         }
     }
 
@@ -313,6 +343,8 @@ struct EpisodeRow: View {
     let episode: Episode
     let item: MediaItem
     var series: Series?
+    /// v1.5: the episode playing in the page's inline player.
+    var playing = false
     let action: () -> Void
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var p
@@ -332,6 +364,10 @@ struct EpisodeRow: View {
                 Text(episode.title).font(.subheadline.weight(.medium)).foregroundColor(p.onSurface)
                     .lineLimit(2).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
+                if playing {
+                    Image(systemName: "speaker.wave.2.fill").foregroundColor(p.primary)
+                        .accessibilityLabel(model.t.inlineNowPlaying)
+                }
                 if model.isFav(item.id) { Image(systemName: "star.fill").foregroundColor(p.star) }
                 if let series {
                     DownloadButton(id: item.id, make: { DownloadManager.entries(series: series, episodes: [episode]) }, compact: true)

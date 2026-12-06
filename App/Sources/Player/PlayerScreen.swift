@@ -4,12 +4,16 @@ import UIKit
 
 /// Full-screen player. A touch on the video shows or hides the controls; every touch on a control keeps
 /// them up for 4.5 s. On iPhone the screen turns to landscape while a video is open.
+/// v1.5: it also shows the inline player of a film or episode page full screen (`request.shared`): the same
+/// controller (stream, position, pause), which the page keeps when this screen closes.
 struct PlayerScreen: View {
     @EnvironmentObject private var model: AppModel
     @StateObject private var ctl: PlayerController
+    private let shared: Bool
 
     init(request: PlayRequest, model: AppModel) {
-        _ctl = StateObject(wrappedValue: PlayerController(request: request, model: model))
+        _ctl = StateObject(wrappedValue: request.shared ?? PlayerController(request: request, model: model))
+        shared = request.shared != nil
     }
 
     private var s: Strings { model.s }
@@ -17,7 +21,8 @@ struct PlayerScreen: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            EngineHost(view: ctl.engine.videoView, generation: ctl.engineGeneration, aspect: ctl.aspect, videoSize: ctl.videoSize)
+            EngineHost(view: ctl.engine.videoView, generation: ctl.engineGeneration, aspect: ctl.aspect, videoSize: ctl.videoSize,
+                       active: !shared || ctl.fullscreen)
                 .ignoresSafeArea()
             GestureLayer(ctl: ctl, locked: ctl.locked).ignoresSafeArea()
             if ctl.buffering && !ctl.failed {
@@ -42,11 +47,21 @@ struct PlayerScreen: View {
         .persistentSystemOverlays(.hidden)
         .preferredColorScheme(.dark)
         .onAppear {
-            ctl.begin()
+            if !shared { ctl.begin() }
             if UIDevice.current.userInterfaceIdiom == .phone { Orientation.lock(.landscape, rotateTo: .landscapeRight) }
         }
         .onDisappear {
-            ctl.end()
+            if shared {
+                // Back to the page: the inline player keeps playing (or stays paused) where this screen left it.
+                ctl.fullscreen = false
+                if model.inline === ctl {
+                    AppLog.i("Intégré", "Retour à la lecture dans la page à \(TimeText.clock(ctl.position))" + (ctl.isPlaying ? "" : " (en pause)"))
+                } else {
+                    ctl.end()
+                }
+            } else {
+                ctl.end()
+            }
             if UIDevice.current.userInterfaceIdiom == .phone { Orientation.lock(.allButUpsideDown, rotateTo: .portrait) }
         }
         .onChange(of: ctl.shouldClose) { close in if close { self.close() } }
@@ -115,7 +130,9 @@ struct PlayerScreen: View {
         LockOverlay(hint: t.unlockHint) { ctl.unlock() }
     }
 
-    private func close() { model.nowPlaying = nil }
+    private func close() {
+        if shared { model.leaveFullscreen() } else { model.nowPlaying = nil }
+    }
 
     // MARK: pieces
 
@@ -213,6 +230,7 @@ struct PlayerScreen: View {
                     .foregroundColor(Brand.ink).frame(width: 76, height: 76).background(Circle().fill(Brand.lagon))
             }
             .accessibilityLabel(ctl.isPlaying ? s.pause : s.play)
+            .accessibilityIdentifier("player-playpause")
             if !ctl.isLive { roundButton("goforward.10", s.live10Fwd) { ctl.jump(10) } }
             if ctl.isEpisode || ctl.canZap {
                 roundButton("forward.end.fill", s.nextEpisode, enabled: ctl.nextItem != nil) { ctl.goNext() }
@@ -239,6 +257,7 @@ struct PlayerScreen: View {
                         onScrub: { t in ctl.scrubbing = t; ctl.poke() },
                         onCommit: { t in ctl.scrubbing = nil; ctl.seek(to: t) })
                     .frame(height: 36)
+                    .accessibilityIdentifier("seek-bar")
             }
             HStack(spacing: 18) {
                 if ctl.isLive {
@@ -253,6 +272,7 @@ struct PlayerScreen: View {
                 } else {
                     Text("\(TimeText.clock(ctl.scrubbing ?? ctl.position)) / \(TimeText.clock(ctl.duration))")
                         .font(.subheadline.monospacedDigit()).foregroundColor(.white.opacity(0.9))
+                        .accessibilityIdentifier("player-time")
                 }
                 Spacer()
                 tracksMenu
@@ -265,31 +285,19 @@ struct PlayerScreen: View {
 
     private var tracksMenu: some View {
         Menu {
-            Section(s.audio) {
-                if ctl.audioOptions.isEmpty { Text(s.noTracks) }
-                ForEach(ctl.audioOptions) { o in
-                    Button { ctl.selectAudio(o.id) } label: { optionLabel(o.name, o.selected) }
-                }
-            }
-            Section(s.subtitles) {
-                Button { ctl.selectSubtitle(nil) } label: { optionLabel(s.disabled, !ctl.subtitleOptions.contains { $0.selected }) }
-                ForEach(ctl.subtitleOptions) { o in
-                    Button { ctl.selectSubtitle(o.id) } label: { optionLabel(o.name, o.selected) }
-                }
-            }
+            TrackSections(ctl: ctl, s: s)
         } label: {
             Image(systemName: "captions.bubble").font(.title3).frame(width: 44, height: 44)
         }
         .accessibilityLabel("\(s.audio) / \(s.subtitles)")
+        .accessibilityIdentifier("player-tracks")
     }
 
     private var speedMenu: some View {
         Menu {
-            ForEach([1.0, 1.25, 1.5, 1.75, 2.0], id: \.self) { sp in
-                Button { ctl.setSpeed(sp) } label: { optionLabel(speedLabel(sp), abs(sp - ctl.speed) < 0.01) }
-            }
+            SpeedOptions(ctl: ctl)
         } label: {
-            Text(speedLabel(ctl.speed)).font(.subheadline.bold()).frame(minWidth: 44, minHeight: 44)
+            Text(PlayerMenus.speedLabel(ctl.speed)).font(.subheadline.bold()).frame(minWidth: 44, minHeight: 44)
         }
         .accessibilityLabel(s.speed)
     }
@@ -338,32 +346,70 @@ struct PlayerScreen: View {
         }
     }
 
-    private func speedLabel(_ v: Double) -> String {
-        v == 1 ? "1×" : String(format: "%g×", v)
-    }
+    private func optionLabel(_ text: String, _ selected: Bool) -> some View { PlayerMenus.option(text, selected) }
+}
 
-    @ViewBuilder private func optionLabel(_ text: String, _ selected: Bool) -> some View {
+/// Menu pieces shared by the full-screen player and the inline player of the pages (v1.5).
+enum PlayerMenus {
+    static func speedLabel(_ v: Double) -> String { v == 1 ? "1×" : String(format: "%g×", v) }
+
+    @ViewBuilder static func option(_ text: String, _ selected: Bool) -> some View {
         if selected { Label(text, systemImage: "checkmark") } else { Text(text) }
     }
 }
 
+/// Audio track and subtitles: two sections of a menu.
+struct TrackSections: View {
+    @ObservedObject var ctl: PlayerController
+    let s: Strings
+
+    var body: some View {
+        Section(s.audio) {
+            if ctl.audioOptions.isEmpty { Text(s.noTracks) }
+            ForEach(ctl.audioOptions) { o in
+                Button { ctl.selectAudio(o.id) } label: { PlayerMenus.option(o.name, o.selected) }
+            }
+        }
+        Section(s.subtitles) {
+            Button { ctl.selectSubtitle(nil) } label: { PlayerMenus.option(s.disabled, !ctl.subtitleOptions.contains { $0.selected }) }
+            ForEach(ctl.subtitleOptions) { o in
+                Button { ctl.selectSubtitle(o.id) } label: { PlayerMenus.option(o.name, o.selected) }
+            }
+        }
+    }
+}
+
+/// Playback speed choices.
+struct SpeedOptions: View {
+    @ObservedObject var ctl: PlayerController
+
+    var body: some View {
+        ForEach([1.0, 1.25, 1.5, 1.75, 2.0], id: \.self) { sp in
+            Button { ctl.setSpeed(sp) } label: { PlayerMenus.option(PlayerMenus.speedLabel(sp), abs(sp - ctl.speed) < 0.01) }
+        }
+    }
+}
+
 /// Hosts the engine's video view (replaced when the controller switches engine), placed by the picture format.
+/// v1.5: `active` false = leave the view where it is (the inline player's view is in the full-screen player, or
+/// the full-screen player is closing back to the page): only one container may hold it.
 struct EngineHost: UIViewRepresentable {
     let view: UIView
     let generation: Int
     var aspect = "fit"
     var videoSize: CGSize = .zero
+    var active = true
 
     func makeUIView(context: Context) -> VideoContainer {
         let container = VideoContainer()
-        container.attach(view)
+        if active { container.attach(view) }
         container.aspect = aspect
         container.videoSize = videoSize
         return container
     }
 
     func updateUIView(_ container: VideoContainer, context: Context) {
-        container.attach(view)
+        if active { container.attach(view) }
         container.aspect = aspect
         container.videoSize = videoSize
     }
@@ -514,6 +560,9 @@ struct SeekBar: View {
                 })
         }
         .environment(\.layoutDirection, .leftToRight)
+        // v1.5: one element for the UI tests (touch at a fraction of its width), with the position as its value.
+        .accessibilityElement(children: .ignore)
+        .accessibilityValue("\(TimeText.clock(position)) / \(TimeText.clock(duration))")
     }
 
     private func time(at x: CGFloat, width: CGFloat) -> Double {

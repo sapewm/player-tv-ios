@@ -15,10 +15,13 @@ enum LoadState<T> {
 enum CatalogSection: Int, CaseIterable { case live = 0, movies = 1, series = 2 }
 
 /// What the full-screen player shows: the item, and for an episode the whole series (⏮ / ⏭, next episode).
+/// v1.5: `shared` is the inline player of a film or episode page going full screen (double tap): the same
+/// controller, so the same stream, position and pause state (one connection on the account).
 struct PlayRequest: Identifiable {
     let id = UUID()
     var item: MediaItem
     var queue: [MediaItem] = []
+    var shared: PlayerController?
 }
 
 /// The app's state: profiles, lists, favourites, history, resume points and settings.
@@ -60,6 +63,8 @@ final class AppModel: ObservableObject {
     @Published var notice: String?
     @Published private(set) var account: AccountInfo?
     @Published var nowPlaying: PlayRequest?
+    /// v1.5: the player inside a film or episode page (one at a time: one stream on the account).
+    @Published private(set) var inline: PlayerController?
     @Published var selectedTab = 0
     /// Screenshot mode (launch arguments from CI): which screen to open.
     let demoScreen: String?
@@ -233,6 +238,7 @@ final class AppModel: ObservableObject {
     }
 
     private func profileChanged() {
+        stopInline("profil changé")
         for t in tasks.values { t.cancel() }
         tasks = [:]
         live = .idle; movies = .idle; series = .idle; account = nil
@@ -305,6 +311,7 @@ final class AppModel: ObservableObject {
     /// « Redémarrer la connexion »: drops every request, empties the lists in memory and loads them again.
     func restartConnection() {
         AppLog.i("Serveur", "Redémarrage de la connexion")
+        stopInline("redémarrage de la connexion")
         nowPlaying = nil
         Net.reset()
         profileChanged()
@@ -500,16 +507,60 @@ final class AppModel: ObservableObject {
     // MARK: playback
 
     func play(_ item: MediaItem, queue: [MediaItem] = []) {
+        stopInline("lecture en plein écran d'une autre vidéo")
+        let req = request(item, queue: queue)
+        recordOpen(req.item)
+        nowPlaying = req
+    }
+
+    /// A downloaded film or episode plays from the phone (no connection used); the next episode too if downloaded.
+    private func request(_ item: MediaItem, queue: [MediaItem]) -> PlayRequest {
         let dm = DownloadManager.shared
-        // A downloaded film or episode plays from the phone (no connection used); the next episode too if downloaded.
         func local(_ m: MediaItem) -> MediaItem {
             guard m.kind != .live, !m.url.hasPrefix(DownloadManager.scheme), let d = dm.item(m.id), d.state == .done else { return m }
             return m.with(url: DownloadManager.scheme + m.id, ext: d.ext)
         }
         let it = local(item)
         if it.url != item.url { AppLog.i("Lecteur", "« \(item.name) » est téléchargé : lecture du fichier sur l'appareil") }
-        recordOpen(it)
-        nowPlaying = PlayRequest(item: it, queue: queue.map(local))
+        return PlayRequest(item: it, queue: queue.map(local))
+    }
+
+    // MARK: inline player (v1.5)
+
+    /// ▶ on a film or episode page: the video plays inside the page (`host` = the page), never by itself.
+    /// The previous inline player is stopped first (one stream on the account).
+    func playInline(_ item: MediaItem, queue: [MediaItem] = [], host: String) {
+        stopInline("autre vidéo lancée")
+        let req = request(item, queue: queue)
+        recordOpen(req.item)
+        let ctl = PlayerController(request: req, model: self, host: host)
+        AppLog.i("Intégré", "Lecture dans la page (\(host)) : « \(req.item.name) »")
+        inline = ctl
+        ctl.begin()
+    }
+
+    /// Stops the inline player (page left, close button, another video, profile change).
+    func stopInline(_ why: String) {
+        guard let ctl = inline else { return }
+        inline = nil
+        AppLog.i("Intégré", "Lecture dans la page arrêtée (\(why))")
+        if nowPlaying?.shared === ctl { nowPlaying = nil }
+        ctl.end()
+    }
+
+    /// Double tap on the inline video (or its ⛶ button): the same controller goes full screen.
+    func showFullscreen(_ ctl: PlayerController) {
+        guard inline === ctl, nowPlaying == nil else { return }
+        AppLog.i("Intégré", "Plein écran à \(TimeText.clock(ctl.position))" + (ctl.isPlaying ? "" : " (en pause)"))
+        ctl.fullscreen = true
+        nowPlaying = PlayRequest(item: ctl.item, queue: [], shared: ctl)
+    }
+
+    /// Closes the full-screen view of the inline player: the page shows the video again, at the same position.
+    func leaveFullscreen() {
+        guard let ctl = nowPlaying?.shared else { return }
+        ctl.fullscreen = false
+        nowPlaying = nil
     }
 
     /// Live channel opened (full screen or zapping): remembers the previous one for « Chaîne précédente ».

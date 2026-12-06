@@ -52,6 +52,17 @@
 !sh|curl -s "http://127.0.0.1:8099/__bump?series=8001" > /dev/null|1|
 38-badge-nouveau-favoris|-PTDemoHost http://127.0.0.1:8099 -PTScreen favorites -PTForceRefresh YES -PTLang fr -PTAmbiance night|10|
 39-badge-nouveau-grille|-PTDemoHost http://127.0.0.1:8099 -PTScreen series -PTLang fr -PTAmbiance night|8|
+# --- v1.5 --- Player inside the film / episode pages (-PTInline YES starts it as ▶ would; -PTInlineDemo: steps 5 s
+# apart). Film 5038 = 6 min HLS (AVPlayer), film 5003 = .mkv (VLC). The real touches are in InlineUITests.
+60-film-integre|-PTDemoHost http://127.0.0.1:8099 -PTScreen movie -PTDemoItem mv:5038 -PTInline YES -PTLang fr -PTAmbiance night|12|
+60b-film-integre-pause-deplacement|-PTDemoHost http://127.0.0.1:8099 -PTScreen movie -PTDemoItem mv:5038 -PTInline YES -PTInlineDemo pause,seek:150 -PTLang fr -PTAmbiance night|18|
+61-film-integre-plein-ecran|-PTDemoHost http://127.0.0.1:8099 -PTScreen movie -PTDemoItem mv:5038 -PTInline YES -PTInlineDemo pause,full -PTLang fr -PTAmbiance night|16|
+62-film-integre-retour-page|-PTDemoHost http://127.0.0.1:8099 -PTScreen movie -PTDemoItem mv:5038 -PTInline YES -PTInlineDemo full,back -PTLang fr -PTAmbiance night|18|
+63-episode-integre|-PTDemoHost http://127.0.0.1:8099 -PTScreen seriesdetail -PTInline YES -PTLang fr -PTAmbiance night|14|
+63b-episode-integre-plein-ecran|-PTDemoHost http://127.0.0.1:8099 -PTScreen seriesdetail -PTInline YES -PTInlineDemo full -PTLang fr -PTAmbiance night|14|iphone
+64-film-mkv-vlc-integre-retour|-PTDemoHost http://127.0.0.1:8099 -PTScreen movie -PTDemoItem mv:5003 -PTInline YES -PTInlineDemo pause,full,back -PTLang fr -PTAmbiance night|21|
+65-film-integre-arabe|-PTDemoHost http://127.0.0.1:8099 -PTScreen movie -PTDemoItem mv:5038 -PTInline YES -PTLang ar -PTAmbiance night|12|
+65b-episode-integre-anglais-jour|-PTDemoHost http://127.0.0.1:8099 -PTScreen seriesdetail -PTInline YES -PTLang en -PTAmbiance day|14|iphone
 # Downloads (iPhone): confirmation, 1 Mo/s with the app open, pause while a network video plays, end in Photos
 # (.mp4) and Files (.mkv), offline playback, refusal of a second connection (one=1) then retry, unlimited speed.
 40-telechargement-confirmation|-PTDemoHost http://127.0.0.1:8099 -PTScreen movie -PTDemoItem mv:5001 -PTDlSpeed 1 -PTDemoDownload ask -PTLang fr -PTAmbiance night|10|iphone

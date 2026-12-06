@@ -44,6 +44,11 @@ final class PlayerController: ObservableObject {
     @Published private(set) var sleepWarning = false
     @Published private(set) var subDelay: Double = 0
     @Published var shouldClose = false
+    /// v1.5: true while the inline player of a page is shown full screen (same controller, same stream).
+    @Published var fullscreen = false
+    /// v1.5: the page that plays this video inline (nil: opened full screen directly).
+    let host: String?
+    private var ended = false
 
     private(set) var engine: PlaybackEngine
     private let model: AppModel
@@ -85,8 +90,9 @@ final class PlayerController: ObservableObject {
     /// A picture frozen this long (the stream doesn't come back) counts as a cut.
     static let stallLimit: Double = 15
 
-    init(request: PlayRequest, model: AppModel) {
+    init(request: PlayRequest, model: AppModel, host: String? = nil) {
         self.model = model
+        self.host = host
         self.item = request.item
         self.queue = request.queue
         self.speed = model.speed
@@ -159,6 +165,8 @@ final class PlayerController: ObservableObject {
     }
 
     func end() {
+        guard !ended else { return }
+        ended = true
         timer?.invalidate(); timer = nil
         hideTask?.cancel()
         reconnectTask?.cancel(); reconnectTask = nil
@@ -722,6 +730,12 @@ final class PlayerController: ObservableObject {
         guard !locked else { return }
         controlsVisible.toggle()
         if controlsVisible { scheduleHide() }
+    }
+
+    /// v1.5, inline player: a single touch shows or hides the controls (logged: the UI test reads it).
+    func inlineTap() {
+        toggleControls()
+        AppLog.i("Geste", "Toucher sur la vidéo intégrée : commandes " + (controlsVisible ? "affichées" : "cachées"))
     }
 
     /// Any touch on a control keeps the controls up for another 4.5 s.

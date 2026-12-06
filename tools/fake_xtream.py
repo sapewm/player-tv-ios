@@ -13,6 +13,8 @@ Test helpers (v1.3, same as the Android fake server of v1.6):
   get_simple_data_table give 30-min programmes around now (titles / descriptions in base64, as real panels do).
 - youtube_trailer in get_vod_info (even film ids) and get_series_info (even series ids).
 - Film 5037 « Test langues (FR/EN) » is an mp4 with two audio languages (Tests/Media/lang.mp4).
+- Film 5038 « Horizon Lointain (6 min) » (v1.5) is an HLS stream of 6 minutes (the 6 s clip repeated, like an
+  episode), long enough to pause, seek and go full screen in the inline-player UI test.
 - Films and episodes in mp4 are served padded to PAD_MB (default 12) with an mp4 « free » box, so a
   download lasts long enough to measure its speed, pause it and resume it (Range).
 - GET /__bump?series=ID       -> that series' last_modified becomes now (new-episode badge test).
@@ -56,6 +58,7 @@ PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8099
 NOW = int(time.time())
 PAD = int(float(os.environ.get("PAD_MB", "12")) * 1_000_000)
 TRAILER = "aqz-KE-bpKQ"
+LONG_FILM = "5038"
 RELAY = os.environ.get("RELAY_URL", "http://127.0.0.1:8787").rstrip("/")
 SEND = os.path.join(ROOT, "tools", "relay", "send.mjs")
 
@@ -129,6 +132,10 @@ def build():
     vod.append({"num": len(vod) + 1, "name": "Test langues (FR/EN)", "stream_type": "movie", "stream_id": vid,
                 "stream_icon": f"/img/poster/{vid}.png", "rating": "7.0", "added": str(NOW - 40 * 86400),
                 "category_id": "12", "container_extension": "mp4"})
+    vid += 1   # 5038: 6 min HLS film (v1.5, inline player test)
+    vod.append({"num": len(vod) + 1, "name": "Horizon Lointain (6 min)", "stream_type": "movie", "stream_id": vid,
+                "stream_icon": f"/img/poster/{vid}.png", "rating": "7.4", "added": str(NOW - 41 * 86400),
+                "category_id": "14", "container_extension": "m3u8"})
     if os.environ.get("BIG") == "1":
         for n in range(70000):
             vid += 1
@@ -342,7 +349,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_bytes(b"service unavailable", "text/plain", 503)
             ext = m.group(5).lower()
             if ext == "m3u8":
-                return self.hls(m.group(1))
+                return self.hls(m.group(1), m.group(4))
             kind = m.group(1)
             key = "lang" if (kind == "movie" and m.group(4) == "5037") else ext
             return self.media(key, pad=kind in ("movie", "series"))
@@ -402,9 +409,9 @@ class Handler(BaseHTTPRequestHandler):
             lines.append(f"http://{h}/live/{USER}/{PASS}/{s['stream_id']}.ts")
         self.send_bytes(("\n".join(lines) + "\n").encode("utf-8"), "audio/x-mpegurl")
 
-    def hls(self, kind):
-        # The 6 s test clip repeated: 3 minutes for a channel, 6 for an episode, once for a film.
-        repeat = {"live": 30, "series": 60}.get(kind, 1)
+    def hls(self, kind, sid=""):
+        # The 6 s test clip repeated: 3 minutes for a channel, 6 for an episode and film 5038, once for a film.
+        repeat = 60 if (kind, sid) == ("movie", LONG_FILM) else {"live": 30, "series": 60}.get(kind, 1)
         lines = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-TARGETDURATION:7", "#EXT-X-MEDIA-SEQUENCE:0",
                  "#EXT-X-PLAYLIST-TYPE:VOD"]
         for i in range(repeat):

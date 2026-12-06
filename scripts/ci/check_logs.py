@@ -29,6 +29,7 @@ EVIDENCE = [
     ("Séries (badge)", r"Nouveaux épisodes|Badge « Nouveau »"),
     ("Bande-annonce", r"\[Bande-annonce\]|bande-annonce disponible"),
     ("Format / cadenas / décalage", r"Format d'image|Écran (dé)?verrouillé|Décalage des sous-titres"),
+    ("Lecture dans la page (v1.5)", r"\[Intégré\]|vidéo intégrée"),
 ]
 
 

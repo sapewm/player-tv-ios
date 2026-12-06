@@ -318,16 +318,53 @@ struct FavMenuButton: View {
 }
 
 /// A film: synopsis, resume or play from the start, favourite.
+/// v1.5: ▶ plays the film inside the page (InlinePlayerView, pinned above the page); double touch = full screen.
 struct MovieDetailView: View {
     let item: MediaItem
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var p
     @State private var plot: String?
     @State private var loadedPlot = false
+    @State private var demoDone = false
+
+    private var hostKey: String { "page:\(item.id)" }
+    /// The inline player of this page, if it is the one playing.
+    private var inlineHere: PlayerController? { model.inline.flatMap { $0.host == hostKey ? $0 : nil } }
+
+    private func playHere() { model.playInline(item, host: hostKey) }
 
     var body: some View {
+        GeometryReader { geo in
+            VStack(spacing: 0) {
+                if let ctl = inlineHere {
+                    InlinePlayerView(ctl: ctl, maxHeight: geo.size.height * 0.5)
+                    InlineHint()
+                }
+                page
+            }
+        }
+        .navigationTitle(item.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .screenBackground(p)
+        .task {
+            if !demoDone, model.demoScreen == "movie", UserDefaults.standard.bool(forKey: "PTInline"), model.inline == nil {
+                demoDone = true
+                playHere()
+                InlineDemo.run(model)
+            }
+            plot = await model.moviePlot(item)
+            loadedPlot = true
+        }
+        .onDisappear {
+            // Page left (back, other tab, other category): the inline video stops. Not when it is the full screen
+            // of this same player that covers the page.
+            if let c = inlineHere, !c.fullscreen { model.stopInline("page du film quittée") }
+        }
+    }
+
+    private var page: some View {
         let s = model.s
-        ScrollView {
+        return ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(alignment: .top, spacing: 18) {
                     Color.clear.aspectRatio(2 / 3, contentMode: .fit).frame(width: 150)
@@ -348,23 +385,32 @@ struct MovieDetailView: View {
                     }
                 }
                 VStack(spacing: 10) {
-                    if let resume = model.resumePosition(item.id) {
-                        Button { model.play(item) } label: {
+                    if let ctl = inlineHere {
+                        Button { model.showFullscreen(ctl) } label: {
+                            Label(model.t.inlineFullscreen, systemImage: "arrow.up.left.and.arrow.down.right").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent).controlSize(.large)
+                        .accessibilityIdentifier("page-fullscreen")
+                    } else if let resume = model.resumePosition(item.id) {
+                        Button { playHere() } label: {
                             Label(String(format: s.resumeAt, TimeText.clock(resume)), systemImage: "play.fill").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.borderedProminent).controlSize(.large)
+                        .accessibilityIdentifier("page-play")
                         Button {
                             model.saveProgress(item.id, position: 0.001, duration: 1)
-                            model.play(item)
+                            playHere()
                         } label: {
                             Label(s.playFromStart, systemImage: "arrow.counterclockwise").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.bordered).controlSize(.large)
+                        .accessibilityIdentifier("page-play-start")
                     } else {
-                        Button { model.play(item) } label: {
+                        Button { playHere() } label: {
                             Label(s.play, systemImage: "play.fill").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.borderedProminent).controlSize(.large)
+                        .accessibilityIdentifier("page-play")
                     }
                     FavToggleButton(fav: model.fav(of: item))
                     if item.kind == .movie {
@@ -390,13 +436,20 @@ struct MovieDetailView: View {
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .navigationTitle(item.name)
-        .navigationBarTitleDisplayMode(.inline)
-        .screenBackground(p)
-        .task {
-            plot = await model.moviePlot(item)
-            loadedPlot = true
-        }
+    }
+}
+
+/// Under the inline video: how to reach the controls and the full screen.
+struct InlineHint: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.palette) private var p
+
+    var body: some View {
+        Text(model.t.inlineHint).font(.caption).foregroundColor(p.onSurfaceVariant).lineLimit(2)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .accessibilityIdentifier("inline-hint")
     }
 }
 

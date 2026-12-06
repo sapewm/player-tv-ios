@@ -79,7 +79,9 @@ final class InlineUITests: XCTestCase {
     }
 
     /// The whole inline sequence on the page now open; `kind` names the screenshots (film / episode).
-    private func runInline(_ app: XCUIApplication, kind: String) {
+    /// `tapAt` / `slideTo`: fractions of the 6 min bar (an episode stays before its end credits, the last 3 min,
+    /// where the next episode would start once playing).
+    private func runInline(_ app: XCUIApplication, kind: String, tapAt: CGFloat, slideTo: CGFloat) {
         let play = app.buttons["page-play"]
         XCTAssertTrue(play.waitForExistence(timeout: 40), "\(kind) : bouton ▶ de la page")
         sleep(2)
@@ -122,21 +124,22 @@ final class InlineUITests: XCTestCase {
         XCTAssertEqual(p1, p2, "\(kind) : en pause, le temps ne bouge plus")
         shot("integre-\(kind)-4-pause")
 
-        // 4. The progress bar: a touch at the middle (about 3:00 of 6:00), then a slide to 3/4 (about 4:30).
+        // 4. The progress bar: a touch at `tapAt`, then a slide from there to `slideTo` (of 6:00 = 360 s).
         let bar = app.otherElements["inline-seek"]
         XCTAssertTrue(bar.exists, "\(kind) : barre de progression")
         let before = inlineTime(app) ?? -1
-        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let want1 = Int(tapAt * 360), want2 = Int(slideTo * 360)
+        bar.coordinate(withNormalizedOffset: CGVector(dx: tapAt, dy: 0.5)).tap()
         sleep(2)
         let mid = inlineTime(app) ?? -1
-        note("\(kind) : barre touchée au milieu : \(before) s → \(mid) s")
-        XCTAssertTrue(mid >= 150 && mid <= 200, "\(kind) : un toucher au milieu de la barre va vers 3:00 (\(before) s → \(mid) s)")
-        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 0.2, thenDragTo: bar.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)))
+        note("\(kind) : barre touchée à \(tapAt) : \(before) s → \(mid) s (attendu ≈ \(want1) s)")
+        XCTAssertTrue(abs(mid - want1) <= 25, "\(kind) : un toucher sur la barre va vers \(want1) s (\(before) s → \(mid) s)")
+        bar.coordinate(withNormalizedOffset: CGVector(dx: tapAt, dy: 0.5))
+            .press(forDuration: 0.2, thenDragTo: bar.coordinate(withNormalizedOffset: CGVector(dx: slideTo, dy: 0.5)))
         sleep(2)
         let late = inlineTime(app) ?? -1
-        note("\(kind) : barre glissée jusqu'aux 3/4 : \(mid) s → \(late) s")
-        XCTAssertTrue(late >= 240 && late <= 290, "\(kind) : glisser jusqu'aux 3/4 va vers 4:30 (\(mid) s → \(late) s)")
+        note("\(kind) : barre glissée jusqu'à \(slideTo) : \(mid) s → \(late) s (attendu ≈ \(want2) s)")
+        XCTAssertTrue(abs(late - want2) <= 25, "\(kind) : glisser sur la barre va vers \(want2) s (\(mid) s → \(late) s)")
         XCTAssertEqual(playPause.label, "Lecture", "\(kind) : toujours en pause après le déplacement")
         shot("integre-\(kind)-5-deplacement")
 
@@ -203,7 +206,7 @@ final class InlineUITests: XCTestCase {
     /// Film 5038 (6 min HLS).
     func testFilmInline() {
         let app = launch(["-PTScreen", "movie", "-PTDemoItem", "mv:5038"])
-        runInline(app, kind: "film")
+        runInline(app, kind: "film", tapAt: 0.5, slideTo: 0.75)
         // ✕ stops the video; the page offers to resume where it stopped.
         let close = app.buttons["inline-close"]
         if !close.exists { onVideo(app).tap(); _ = close.waitForExistence(timeout: 3) }
@@ -214,11 +217,35 @@ final class InlineUITests: XCTestCase {
         shot("integre-film-10-arret")
     }
 
-    /// Episode 1 of « Brigade du Lagon » (6 min HLS), then ⏭ in the page: episode 2 in the same player.
+    /// Episode 1 of « Brigade du Lagon » (6 min HLS): the inline sequence; then, paused, the bar moved into the end
+    /// credits (last 3 min) keeps episode 1; ▶ there: the next episode starts by itself in the page; then ⏭.
     func testEpisodeInline() {
         let app = launch(["-PTScreen", "seriesdetail"])
-        runInline(app, kind: "episode")
+        runInline(app, kind: "episode", tapAt: 0.3, slideTo: 0.45)
         let title = app.staticTexts["inline-title"]
+        let playPause = app.buttons["inline-playpause"]
+        if !playPause.exists { onVideo(app).tap(); _ = playPause.waitForExistence(timeout: 3) }
+        let episode1 = title.exists ? title.label : ""
+        if playPause.label == "Pause" { playPause.tap(); sleep(1) }
+        app.otherElements["inline-seek"].coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)).tap()
+        sleep(3)
+        if !title.exists { onVideo(app).tap(); _ = title.waitForExistence(timeout: 3) }
+        let credits = inlineTime(app) ?? -1
+        note("épisode : en pause dans le générique (\(credits) s) : « \(title.label) »")
+        XCTAssertEqual(title.label, episode1, "épisode : en pause dans le générique, pas d'épisode suivant")
+        shot("integre-episode-10-generique-en-pause")
+        if !playPause.exists { onVideo(app).tap(); _ = playPause.waitForExistence(timeout: 3) }
+        playPause.tap()
+        var switched = false
+        for _ in 0..<10 {
+            sleep(1)
+            if !title.exists { onVideo(app).tap(); _ = title.waitForExistence(timeout: 2) }
+            if title.exists && title.label != episode1 { switched = true; break }
+        }
+        note("épisode : ▶ dans le générique : « \(episode1) » → « \(title.exists ? title.label : "?") »")
+        XCTAssertTrue(switched, "épisode : ▶ dans le générique : l'épisode suivant démarre tout seul dans la page")
+        XCTAssertTrue(app.otherElements["inline-player"].exists, "épisode : l'épisode suivant reste dans la page")
+        shot("integre-episode-11-suivant-automatique")
         let next = app.buttons["inline-next"]
         if !next.exists { onVideo(app).tap(); _ = next.waitForExistence(timeout: 3) }
         let firstTitle = title.exists ? title.label : ""
@@ -229,6 +256,6 @@ final class InlineUITests: XCTestCase {
         note("épisode : ⏭ « \(firstTitle) » → « \(title.exists ? title.label : "?") »")
         XCTAssertNotEqual(title.label, firstTitle, "épisode : ⏭ passe à l'épisode suivant dans la page")
         XCTAssertTrue(app.otherElements["inline-player"].exists, "épisode : toujours dans la page")
-        shot("integre-episode-10-suivant")
+        shot("integre-episode-12-suivant-bouton")
     }
 }

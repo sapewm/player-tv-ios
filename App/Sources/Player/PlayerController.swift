@@ -306,9 +306,10 @@ final class PlayerController: ObservableObject {
         if tick % 10 == 1 { updateNowPlaying() }
         if tick % 120 == 0, item.kind == .live { EPGStore.shared.request(item, priority: true) }
         // End credits: arm once the video has been seen before the credits, then go to the next episode
-        // (not when the sleep timer stops at the end of this episode).
+        // (not when the sleep timer stops at the end of this episode). v1.5: not while paused either (a paused
+        // video moved into the credits with the bar stays on this episode until ▶).
         if isEpisode && duration > 0 && position > 1 && position < duration - Double(model.endingSec) { autoNextArmed = true }
-        if inEnding && autoNextArmed && nextItem != nil && !advancing && scrubbing == nil && sleepChoice != -1 {
+        if inEnding && autoNextArmed && nextItem != nil && !advancing && scrubbing == nil && sleepChoice != -1 && e.isPlaying {
             advancing = true
             AppLog.i("Lecteur", "Générique de fin : épisode suivant")
             goNext()

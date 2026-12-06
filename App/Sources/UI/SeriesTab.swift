@@ -209,7 +209,7 @@ struct SeriesDetailView: View {
         GeometryReader { geo in
             VStack(spacing: 0) {
                 if let ctl = inlineHere {
-                    InlinePlayerView(ctl: ctl, maxHeight: geo.size.height * 0.5)
+                    InlinePlayerView(ctl: ctl, room: geo.size)
                     InlineHint()
                 }
                 page

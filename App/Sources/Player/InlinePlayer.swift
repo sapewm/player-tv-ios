@@ -10,7 +10,8 @@ import UIKit
 /// covers the page).
 struct InlinePlayerView: View {
     @ObservedObject var ctl: PlayerController
-    var maxHeight: CGFloat = .infinity
+    /// The room of the page: the 16:9 box takes the whole width, at most 820 pt and half the height.
+    var room: CGSize = CGSize(width: 390, height: 844)
     @EnvironmentObject private var model: AppModel
 
     private var s: Strings { model.s }
@@ -48,8 +49,7 @@ struct InlinePlayerView: View {
                 }
             }
         }
-        .aspectRatio(16 / 9, contentMode: .fit)
-        .frame(maxWidth: 820, maxHeight: maxHeight)
+        .frame(width: box.width, height: box.height)
         .frame(maxWidth: .infinity)
         .background(Color.black)
         .clipped()
@@ -58,6 +58,12 @@ struct InlinePlayerView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("inline-player")
         .onChange(of: ctl.shouldClose) { close in if close { model.stopInline("minuterie") } }
+    }
+
+    /// 16:9, as wide as the page allows (no black bands above and below the box).
+    private var box: CGSize {
+        let w = max(min(room.width, 820, room.height * 0.5 * 16 / 9), 160)
+        return CGSize(width: w, height: (w * 9 / 16).rounded())
     }
 
     // MARK: pieces

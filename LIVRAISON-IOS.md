@@ -2,6 +2,11 @@
 
 **Version installable : v1.3** (iOS 16 ou plus, iPhone et iPad).
 
+> **v1.5 (lecteur dans la fiche du film ou de l'épisode) : prête sur la branche `v15`, pas publiée** (pas de
+> tag ni de Release). IPA 1.5.0 (build 8) : `C:\TV\iptv-ios\out-v15\PlayerTV-unsigned.ipa`, SHA-256
+> `36a1be455a1c0d1ca52003986601dee27882b886498721a54b93ea22acbbee3a` (run CI 47669024881, vert). Elle contient
+> aussi la v1.4 ; l'adresse du relais (variable du dépôt `RELAY_URL`) est maintenant dans l'IPA. Voir « v1.5 ».
+>
 > **v1.4 (activation à distance par code) : prête sur la branche `v14`, pas encore publiée.** Elle attend
 > l'adresse du relais (compte Cloudflare à créer). Tant que cette adresse n'existe pas, une IPA v1.4 serait
 > identique à la v1.3 pour l'utilisateur : la fonction est entièrement cachée. Voir « v1.4 » plus bas.
@@ -116,6 +121,34 @@
   (Settings > Secrets and variables > Actions > Variables) ; la CI la met dans l'IPA et vérifie qu'elle y est.
   Le code de l'appareil est gardé tant que l'appli n'est pas désinstallée.
 
+**v1.5** (branche `v15`, pas encore publiée — version 1.5.0, build 8)
+- **Lecture dans la fiche** d'un film ou d'une série, sans passer en plein écran. Rien ne démarre tout seul à
+  l'ouverture de la fiche : la vidéo se lance avec **▶ Lecture** (ou « Reprendre à … », « Lire depuis le début »)
+  sur un film, avec le bouton de lecture ou **la ligne d'un épisode** sur une série. Elle s'affiche en haut de
+  la fiche (16:9, toute la largeur ; la fiche défile dessous).
+- **Un toucher sur la vidéo** : affiche ou cache les commandes (elles se cachent seules 4,5 s après pendant la
+  lecture) :
+  - ⏯ pause / lecture, −10 s et +10 s, ⏮ / ⏭ (épisode précédent / suivant) pour une série ;
+  - la **barre de progression** : toucher un endroit ou glisser le rond ; position / durée affichées ;
+  - le bouton **options** (bulle) : **piste audio**, **sous-titres** et **vitesse**, les mêmes menus qu'en
+    plein écran ;
+  - **⛶ plein écran** et **✕** (arrête la vidéo ; la fiche propose ensuite « Reprendre à … »).
+- **Double toucher sur la vidéo** : **plein écran**, à la même position et dans le même état (en pause reste en
+  pause). C'est la même lecture (une seule connexion sur le compte), pas une nouvelle. En plein écran, rien ne
+  change (double toucher à gauche / au milieu / à droite : −10 s / pause / +10 s, gestes, cadenas…). Le bouton
+  **Retour** du plein écran ramène à la fiche, **à la nouvelle position**. Un double toucher ne compte jamais
+  aussi comme un toucher simple. Sur la fiche d'un film en lecture, le gros bouton devient « ⛶ Plein écran ».
+- **Une seule vidéo à la fois** : quitter la fiche (retour, autre onglet, autre catégorie), changer de profil
+  ou lancer une autre vidéo arrête la lecture dans la fiche. Les **téléchargements se mettent en pause** pendant
+  cette lecture, comme en plein écran.
+- **Séries** : l'épisode en cours a une petite icône de son dans la liste ; au générique de fin, l'épisode
+  suivant démarre **dans la fiche** ; la reprise et « Reprendre à … » marchent comme avant. **Changement** :
+  quand la vidéo est **en pause**, glisser la barre dans le générique ne lance plus l'épisode suivant ; il part
+  au ▶ (avant, il partait même en pause).
+- **Direct (chaînes)**, **Favoris** et **Téléchargés** : la lecture s'ouvre toujours directement en plein
+  écran, comme avant (pas de fiche pour une chaîne).
+- Textes en français, anglais et arabe (« Touche la vidéo pour les commandes · double toucher : plein écran »).
+
 ## Installer l'appli sur ton iPhone (ou iPad), pas à pas
 
 Il te faut un PC Windows, le câble de l'iPhone et ton identifiant Apple habituel. Il est gratuit et ne
@@ -186,6 +219,38 @@ les 3 derniers jours. Trois façons de le récupérer :
 Tout a été construit et testé automatiquement sur les Mac de GitHub (Xcode 26.6, iOS 26.5). J'ai utilisé
 un **faux serveur Xtream** monté pour l'occasion : chaînes, films et séries inventés, vidéos de test. Le vrai
 serveur n'a jamais été contacté.
+
+**Vérifié en v1.5** (run CI 47669024881 vert sur la branche `v15`, commit 3279c57 ; faux serveur Xtream ;
+captures dans `C:\TV\iptv-ios\captures\v1.5\`, 41 images, toutes regardées) :
+- **Tests « au doigt »** `InlineUITests` sur le simulateur iPhone, film « Horizon Lointain (6 min) » (HLS ajouté
+  au faux serveur) et épisode 1 de « Brigade du Lagon » (6 min), **les deux réussis** :
+  - rien ne se lance à l'ouverture de la fiche ; ▶ lance la vidéo **dans la fiche**, pas en plein écran ;
+  - les commandes se cachent seules, **un toucher** les affiche, un deuxième les cache ;
+  - **⏯** : le bouton passe de « Pause » à « Lecture » et le **temps ne bouge plus** (0:21 puis 0:21 4 s après) ;
+  - **barre** : toucher au milieu 0:21 → **3:00**, glisser jusqu'aux 3/4 3:00 → **4:30** (épisode : 0:15 → 1:48,
+    puis → 2:42), toujours en pause ;
+  - **options** : le menu montre Audio (« Aucune piste disponible » : vidéo de test à une piste), Sous-titres
+    (Désactivé) et Vitesse ;
+  - **double toucher** : plein écran **à la même position** (4:30 → 4:30), **toujours en pause**, commandes
+    toujours affichées (le toucher simple n'a pas été pris ; le journal n'a aucune ligne « Toucher » entre le
+    double toucher et « Plein écran ») ;
+  - en plein écran, barre au quart → 1:30, **Retour** : la fiche reprend **à 1:30**, en pause ; ▶ : la lecture
+    repart dans la fiche (1:30 → 1:34) ;
+  - film : **✕** arrête, la fiche propose « Reprendre à 1:35 » ;
+  - épisode : en pause dans le générique (4:11), **pas** d'épisode suivant ; ▶ : **l'épisode 2 démarre tout
+    seul dans la fiche** ; puis ⏭ : épisode 3.
+- **Captures iPhone et iPad** (FR, AR, EN en ambiance jour) : fiche film et fiche épisode avec la vidéo et ses
+  commandes, pause + barre déplacée (2:30), plein écran ouvert depuis la fiche, retour à la fiche (image bien
+  revenue dans la fiche), **film .mkv lu par VLC** : pause, plein écran puis retour, image toujours là. Sur
+  iPad, la fiche à droite de la liste des catégories, icône de son sur l'épisode en cours.
+- **Non-régression** : 48 tests unitaires, `testConnectPlayAndLeave`, `testLiveZapping` et `testFilmGestures`
+  (réussi cette fois ; connu pour être instable) ; tests du relais v1.4 ; captures v1.0 à v1.4 refaites
+  (lecture plein écran AVPlayer et VLC, reprise et épisode suivant automatique en plein écran) ; contrôle des
+  journaux (« Lecture dans la page » : 90 lignes, aucune adresse autre que le faux serveur).
+- **IPA** : version 1.5.0 (8), MobileVLCKit embarqué, `PTRelayURL` = variable du dépôt `RELAY_URL` (contrôle de
+  la CI réussi ; l'adresse n'est pas recopiée ici).
+- Premier run 47662016773 : film vert, épisode en échec : la barre à 3:00 tombait dans le générique (les 3
+  dernières minutes) et l'épisode suivant partait alors que la vidéo était en pause. Corrigé (voir v1.5).
 
 **Vérifié en v1.4** (run CI 47554136110 vert sur la branche `v14` ; relais local `tools/relay/local.mjs` qui
 exécute le vrai code du Worker, faux serveur Xtream ; captures dans `C:\TV\iptv-ios\captures\v1.4\`) :
@@ -297,6 +362,21 @@ exécute le vrai code du Worker, faux serveur Xtream ; captures dans `C:\TV\iptv
     la fin de l'exécution précédente.
 
 ## Ce qui n'a pas pu être vérifié sans iPhone
+
+**v1.5 :**
+- **Sur un vrai iPhone / iPad** : rien n'a été installé. Le double toucher au doigt, la fluidité du passage en
+  plein écran et retour (la vidéo change de cadre, sans nouvelle connexion) restent à essayer.
+- **Ton vrai serveur** : pas contacté ; les films réels (.mkv longs, plusieurs pistes audio / sous-titres) n'ont
+  pas été lus dans la fiche. Les menus audio / sous-titres sont ceux du plein écran, mais n'ont été vus qu'avec
+  des vidéos de test à une seule piste.
+- **Glisser la barre avec VLC** (.mkv) dans la fiche : seuls la pause, le plein écran et le retour ont été vus
+  (vidéo de test de 6 s). Le déplacement a été testé avec AVPlayer (HLS).
+- **iPad au doigt** : seulement des captures (les tests au doigt tournent sur l'iPhone). **iPhone en paysage**
+  sur une fiche : la vidéo prend au plus la moitié de la hauteur (codé, pas de capture).
+- **Image dans l'image / AirPlay** depuis la fiche : pas de bouton dans la fiche (ils sont en plein écran).
+- **Minuterie** réglée en plein écran puis retour à la fiche : codé (la fiche s'arrête à l'échéance), pas testé.
+- Une capture de démonstration (iphone-61) montre le plein écran en lecture au lieu de pause : l'étape « pause »
+  de la démo est passée pendant le chargement. Le test au doigt prouve, lui, que la pause est gardée.
 
 **v1.4 :**
 - **Le vrai relais Cloudflare** : il n'existe pas encore. Tout a été testé avec `local.mjs`, qui exécute le code

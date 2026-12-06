@@ -1,4 +1,25 @@
-ÉTAT : v1.4 PRÊTE SUR LA BRANCHE v14 (pas publiée : attend l'adresse du relais)
+ÉTAT : v1.5 PRÊTE SUR LA BRANCHE v15 (pas de tag ni de Release ; IPA dans out-v15\)
+
+# v1.5 (6 déc. 2026) — lecteur dans la fiche film / épisode
+- Demande : pause, barre de progression, options sans plein écran ; plein écran = double toucher.
+  (Android fait la même chose à part.)
+- Branche `v15` (depuis `v14`). Version 1.5.0 (8). Pas de tag, pas de Release, main non touché.
+- Code : `App/Sources/Player/InlinePlayer.swift` (vue, couche toucher simple / double, démo -PTInline /
+  -PTInlineDemo), `AppModel.inline` + `playInline` / `stopInline` / `showFullscreen` / `leaveFullscreen`,
+  `PlayRequest.shared` (le plein écran reprend le même PlayerController : même flux, même position),
+  `EngineHost(active:)` (une seule vue tient la vidéo), menus audio / sous-titres / vitesse partagés
+  (`TrackSections`, `SpeedOptions`), `Strings15.swift`. Fiches : `CatalogTab.swift` (film), `SeriesTab.swift`.
+- Choix : direct, favoris et téléchargés restent en plein écran direct ; double toucher en plein écran inchangé
+  (±10 s / pause) ; pas d'épisode suivant automatique tant que la vidéo est en pause (changement).
+- Faux serveur : film 5038 « Horizon Lointain (6 min) » en HLS. Tests : `UITests/InlineUITests.swift` (film,
+  épisode), étape CI « Inline player » (résultat à la fin du job pour garder IPA et captures), captures 60-65.
+- Run 47662016773 : compilation et tests unitaires OK, film vert ; épisode rouge (barre à 3:00 = générique,
+  épisode suivant parti en pause) ; bandes noires au-dessus et au-dessous de la vidéo. Corrigé dans 3279c57.
+- Run 47669024881 **vert** sur 3279c57 : 48 tests unitaires, InlineUITests (2/2), testFilmGestures,
+  testLiveZapping, smoke, relais ; IPA 1.5.0 (8) sha256 36a1be45…bee3a, PTRelayURL = vars.RELAY_URL (contrôle
+  OK). Captures (41) regardées, copiées dans `captures/v1.5/` ; IPA dans `out-v15/`.
+- Reste : essai sur un vrai iPhone ; publication (tag / Release) quand l'utilisateur le demande.
+
 
 # v1.4 (5 déc. 2026) — activation à distance par code
 - Référence : C:\TV\iptv-relay\SPEC-RELAY.md (relais, cryptographie, comportement, journal, tests).
